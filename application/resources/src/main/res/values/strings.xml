@@ -327,10 +327,13 @@
     <string name="app_name_full">VLC for Android</string>
     <string name="revision">Revision</string>
     <string name="about">About</string>
-    <string name="about_vlc_text">VLC for Android™ is a port of VLC media player, the popular open source media player. The Android™ version can read all files and network streams.</string>
+    <string name="about_vlc_text">VLC for Android™ plays local files, network streams and discs. It is an open source port of the VLC media player for desktop.</string>
     <string name="authors">Authors</string>
     <string name="about_copyright" translatable="false">Copyleft &#169; 1996&#8211;2026 by VideoLAN</string>
     <string name="about_license" translatable="false">GNU General Public License v2.0</string>
+    <string name="about_version">Version</string>
+    <string name="about_repository">GitHub repository</string>
+    <string name="about_repository_summary" translatable="false">subashbuilds/vlc-android</string>
     <string name="about_license_text" translatable="false"></string>
     <string name="vlc_authors">and VLC Authors.</string>
     <string name="is_compiled_by">Compiled by</string>
@@ -466,11 +469,11 @@
     <string name="subtitles_size_title">Subtitles Size</string>
 
     <!-- Screen-anchored subtitle overlay -->
-    <string name="subtitle_overlay_category">Subtitle overlay (screen-anchored)</string>
+    <string name="subtitle_overlay_category">Subtitle overlay</string>
     <string name="subtitle_overlay_enabled_title">Enable subtitle overlay</string>
-    <string name="subtitle_overlay_enabled_summary">Draw supported text subtitles in an overlay anchored to the whole screen, so they stay on screen and can sit in the black bars, independently of video zoom/crop. Applies to external .srt files and to the SubRip/WebVTT text tracks embedded in the video; ASS/SSA and bitmap subtitles keep VLC\'s renderer.</string>
+    <string name="subtitle_overlay_enabled_summary">Draws text subtitles over the whole screen, including the black bars, so zoom and crop do not move them. Works with external .srt files and with text tracks inside the video. ASS/SSA and image subtitles keep VLC\'s renderer.</string>
     <string name="subtitle_overlay_position_title">Subtitle position</string>
-    <string name="subtitle_overlay_position_summary">Vertical position of the subtitles, used with and without the overlay: 0 = bottom, 100 = top. The overlay spans the whole screen, VLC\'s own text renderer moves the text within the video image. ASS/SSA and bitmap subtitles keep their own position.</string>
+    <string name="subtitle_overlay_position_summary">0 puts them at the bottom of the screen, 100 at the top. Applies with and without the overlay. ASS/SSA and image subtitles keep their own position.</string>
     <string name="subtitle_settings">Subtitle settings</string>
     <string name="subtitles_presets_title">Subtitles presets</string>
     <string name="subtitles_size_nano">Nano</string>

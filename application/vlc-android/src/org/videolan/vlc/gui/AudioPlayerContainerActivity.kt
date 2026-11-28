@@ -54,6 +54,7 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.Observer
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.bottomsheet.BottomSheetBehavior.BottomSheetCallback
@@ -64,10 +65,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior.from
 import com.google.android.material.navigationrail.NavigationRailView
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.tabs.TabLayout
-import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.videolan.medialibrary.interfaces.Medialibrary
 import org.videolan.resources.util.getFromMl
@@ -98,8 +96,8 @@ import org.videolan.vlc.gui.helpers.UiTools
 import org.videolan.vlc.gui.helpers.UiTools.isTablet
 import org.videolan.vlc.interfaces.IRefreshable
 import org.videolan.vlc.media.PlaylistManager
-import org.videolan.vlc.media.ResumeStatus
 import org.videolan.vlc.media.WaitConfirmation
+import org.videolan.vlc.media.persistence.ResumeStatus
 import org.videolan.vlc.util.LifecycleAwareScheduler
 import org.videolan.vlc.util.SchedulerCallback
 import org.videolan.vlc.util.isTalkbackIsEnabled
@@ -202,6 +200,12 @@ open class AudioPlayerContainerActivity : BaseActivity(), KeycodeListener, Sched
 
         volumeControlStream = AudioManager.STREAM_MUSIC
         registerLiveData()
+        // Follow the PlaybackService while resumed only: started once RESUMED (registerObserver needs it), stopped on pause
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                PlaybackService.serviceFlow.collect { onServiceChanged(it) }
+            }
+        }
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content)) { view, windowInsets ->
             val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -545,9 +549,6 @@ open class AudioPlayerContainerActivity : BaseActivity(), KeycodeListener, Sched
     }
 
     override fun onResume() {
-        PlaybackService.serviceFlow.onEach {
-            onServiceChanged(it)
-        }.launchIn(MainScope())
         if (playerShown)
             applyMarginToProgressBar(playerBehavior.peekHeight)
         else

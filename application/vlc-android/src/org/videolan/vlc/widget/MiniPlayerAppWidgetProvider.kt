@@ -216,6 +216,7 @@ class MiniPlayerAppWidgetProvider : AppWidgetProvider() {
         if (widgetCacheEntry.widget.width <= 0) widgetCacheEntry.widget.width = if (correctedSize.first > 0) correctedSize.first else minSize.first.coerceAtLeast(1)
         if (widgetCacheEntry.widget.height <= 0) widgetCacheEntry.widget.height = if (correctedSize.second > 0) correctedSize.second else minSize.second.coerceAtLeast(1)
 
+
         val views = RemoteViews(context.packageName, widgetType.layout)
         if (oldType != widgetType) {
             WidgetCache.clear(widgetCacheEntry.widget)

@@ -536,6 +536,9 @@ object UiTools {
         v.findViewById<View>(R.id.version_card).setOnClickListener {
             AboutVersionDialog.newInstance().show(activity.supportFragmentManager, "AboutVersionDialog")
         }
+        v.findViewById<View>(R.id.about_repository_container).setOnClickListener {
+            activity.openLinkIfPossible("https://github.com/subashbuilds/vlc-android")
+        }
         v.findViewById<View>(R.id.about_website_container).setOnClickListener {
             activity.openLinkIfPossible("https://www.videolan.org/vlc/")
         }
@@ -1123,6 +1126,8 @@ fun BaseActivity.applyTheme() {
     if (Settings.showTvUi) {
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
         setTheme(R.style.Theme_VLC_Black)
+        // The window may already be created with the light manifest theme (edge to edge)
+        window.setBackgroundDrawable(ContextCompat.getColor(this, R.color.dark_background).toDrawable())
         return
     }
 

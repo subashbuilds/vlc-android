@@ -393,6 +393,7 @@ object FileUtils {
             try {
                 if (!Permissions.canReadStorage(ctx)) {
                     uri = getFileDescriptorFromUri(data)
+                // Mail-based apps - download the stream to a temporary file and play it
                 } else if (data.host == "com.amaze.filemanager" && data.path != null) {
                     uri = data.path!!.replace("/storage_root", "file://").toUri()
                     uri.let {

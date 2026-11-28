@@ -37,7 +37,7 @@ handful of features that the upstream app does not have.
 | [AMOLED theme](#amoled-theme) | Pure black backgrounds in the dark theme | Settings → Interface |
 | [Interface colour](#interface-colour) | Choose the accent colour of the whole app (9 colours) | Settings → Interface |
 | [External audio](#external-audio) | Play a separate audio file with a video, with working seek | Player → Audio tracks → *Select audio file* |
-| [Subtitle overlay](#subtitle-overlay) | Subtitles drawn on the full screen, independent of video zoom and crop | Settings → Subtitles, or Player → *Subtitle settings* |
+| [Subtitle overlay](#subtitle-overlay) | Subtitles drawn over the full screen, for external .srt files and text tracks inside the video | Settings → Subtitles, or Player → *Subtitle settings* |
 
 ### AMOLED theme
 
@@ -79,7 +79,7 @@ layer over the **whole screen** instead.
 - Subtitles keep a fixed size and position regardless of video zoom, crop or aspect ratio, and can sit in the black bars.
 - Works with **external `.srt` files** and with **SubRip and WebVTT tracks embedded** in MKV, WebM and MP4 files (including 3GPP timed text in MP4).
 - Follows your existing subtitle style settings (size, colour, bold, background, outline, shadow) and the subtitle delay.
-- A **Subtitle position** slider moves the text up or down.
+- A **Subtitle position** slider moves the text from the bottom of the screen (0) to the top (100).
 - Opt-in: turn on *Enable subtitle overlay* under Settings → Subtitles. With it off, VLC behaves as usual.
 
 > Styled (ASS/SSA) and bitmap (DVB, VobSub, PGS) subtitles keep their authored layout, so they stay on VLC's
@@ -110,9 +110,9 @@ LibVLC and medialibrary artefacts.
 | --- | --- |
 | JDK | 17 |
 | Gradle | 9.3.1 |
-| Android Gradle Plugin | 9.1.1 |
+| Android Gradle Plugin | 9.4.1 |
 | Kotlin | 2.2.10 |
-| LibVLC (default, VLC 3) | 3.7.7 |
+| LibVLC (default, VLC 3) | 3.7.8 |
 | LibVLC (VLC 4, `-PforceVlc4=true`) | 4.0.0-eap29 |
 | Android SDK platform | 36 |
 
