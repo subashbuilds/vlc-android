@@ -702,15 +702,6 @@ object UiTools {
         }
     }
 
-    fun FragmentActivity.showVideoTrack(menuListener:(VideoTracksDialog.VideoTrackOption) -> Unit, trackSelectionListener:(String, VideoTracksDialog.TrackType) -> Unit) {
-        if (!isStarted()) return
-        val videoTracksDialog = VideoTracksDialog()
-        videoTracksDialog.arguments = bundleOf()
-        videoTracksDialog.show(supportFragmentManager, "fragment_video_tracks")
-        videoTracksDialog.menuItemListener = menuListener
-        videoTracksDialog.trackSelectionListener = trackSelectionListener
-    }
-
     /**
      * Show the tracks dialog with all listeners wired: generic track options (delays, subtitle
      * pick/download), audio-track-specific options (external audio file pick) and track selection.

@@ -341,6 +341,10 @@ class PlaybackController(
                     return
                 }
             }
+            // A position requested by a player rebuild only applies to this playback: never let
+            // it be picked up by the next media (start is 0 above without getStartTime() having
+            // consumed it when resume is disabled or the media is restarted)
+            playlistManager.reloadStartTime = -1L
 
             val media = mediaFactory.getFromUri(VLCInstance.getInstance(service.context), uri)
             if (playlistManager.shouldDisableCookieForwarding) {
