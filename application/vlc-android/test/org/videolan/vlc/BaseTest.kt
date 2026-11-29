@@ -7,6 +7,7 @@ import io.mockk.MockKAnnotations
 import io.mockk.clearAllMocks
 import io.mockk.unmockkAll
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.*
 import org.junit.runner.RunWith
@@ -18,7 +19,7 @@ import org.videolan.medialibrary.interfaces.Medialibrary
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = VLCTestApplication::class, manifest = Config.NONE, sdk = [28])
-open class BaseTest {
+abstract class BaseTest {
     val context: Context = ApplicationProvider.getApplicationContext()
     val application = (RuntimeEnvironment.application as VLCTestApplication)
     val medialibrary: Medialibrary
@@ -34,22 +35,18 @@ open class BaseTest {
 
     @Before
     open fun beforeTest() {
-        println("beforeTest")
+        // Must run inside the Robolectric sandbox: setting the main dispatcher from a
+        // static @BeforeClass initializes Looper outside of it and breaks the sandbox.
+        Dispatchers.setMain(Dispatchers.Unconfined)
     }
 
     @After
     open fun afterTest() {
-        println("afterTest")
         clearAllMocks()
+        Dispatchers.resetMain()
     }
 
     companion object {
-        @BeforeClass
-        @JvmStatic
-        fun setupTestClass() {
-            Dispatchers.setMain(Dispatchers.Unconfined)
-        }
-
         @AfterClass
         @JvmStatic
         fun cleanupTestClass() {
