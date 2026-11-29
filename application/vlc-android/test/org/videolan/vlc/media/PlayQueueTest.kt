@@ -89,7 +89,9 @@ class PlayQueueTest : BaseTest() {
         val media2: MediaWrapper = mockk(relaxed = true)
 
         playQueue.append(listOf(media1, media2))
-        playQueue.moveItem(0, 1)
+        // The UI passes the insertion index after removal: moving the first item down
+        // one place is moveItem(0, 2), as done by PlaylistAdapter.onTaskTriggered.
+        playQueue.moveItem(0, 2)
 
         assertEquals(media2, playQueue.getMedia(0))
         assertEquals(media1, playQueue.getMedia(1))
