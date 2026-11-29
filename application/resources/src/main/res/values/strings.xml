@@ -458,6 +458,7 @@
     <string name="fastplay_speed_title">Fastplay speed</string>
     <string name="fastplay_title">Playing at %sx</string>
     <string name="fastplay_subtitle">Release to stop</string>
+    <string name="fastplay_speed_summary">Playback speed while you hold the player</string>
     <string name="show_bookmark_buttons">Show bookmark buttons</string>
     <string name="show_bookmark_buttons_summary">Show buttons to navigate between bookmarks</string>
     <string name="show_bookmark_markers">Show bookmark markers</string>

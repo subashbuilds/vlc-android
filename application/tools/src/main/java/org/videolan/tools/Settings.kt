@@ -11,6 +11,7 @@ import org.videolan.tools.Settings.audioControlsChangeListener
 import org.videolan.tools.Settings.init
 import org.videolan.tools.Settings.initPostMigration
 import java.io.File
+import kotlin.math.roundToInt
 
 object Settings : SingletonHolder<SharedPreferences, Context>({ init(it.applicationContext) }) {
 
@@ -76,6 +77,18 @@ object Settings : SingletonHolder<SharedPreferences, Context>({ init(it.applicat
     fun initPostMigration(context: Context) {
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
         fastplaySpeed = prefs.getInt(FASTPLAY_SPEED, 20) / 10f
+    }
+
+    /**
+     * Persist the speed used while the player is held and update the value used by the player.
+     *
+     * @param speed the playback speed applied while holding the player
+     */
+    fun setFastplaySpeed(context: Context, speed: Float) {
+        PreferenceManager.getDefaultSharedPreferences(context).edit {
+            putInt(FASTPLAY_SPEED, (speed * 10).roundToInt())
+        }
+        fastplaySpeed = speed
     }
 
     fun Context.isPinCodeSet() = getInstance(this).getString(KEY_SAFE_MODE_PIN, "")?.isNotBlank() == true

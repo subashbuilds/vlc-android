@@ -27,6 +27,7 @@ import kotlinx.coroutines.withContext
 import org.videolan.resources.AndroidDevices
 import org.videolan.resources.VLCOptions
 import org.videolan.tools.AppScope
+import org.videolan.tools.ENABLE_FASTPLAY
 import org.videolan.tools.KEY_AOUT
 import org.videolan.tools.Settings
 import org.videolan.vlc.PlaybackService
@@ -37,6 +38,7 @@ import org.videolan.vlc.gui.BaseActivity
 import org.videolan.vlc.gui.DiffUtilAdapter
 import org.videolan.vlc.gui.dialogs.AudioControlsSettingsDialog
 import org.videolan.vlc.gui.dialogs.EqualizerFragmentDialog
+import org.videolan.vlc.gui.dialogs.FastPlaySpeedDialog
 import org.videolan.vlc.gui.dialogs.JumpToTimeDialog
 import org.videolan.vlc.gui.dialogs.PlaybackSpeedDialog
 import org.videolan.vlc.gui.dialogs.SelectChapterDialog
@@ -82,6 +84,7 @@ private const val ID_SAFE_MODE_LOCK = 21L
 private const val ID_SAFE_MODE_UNLOCK = 22L
 private const val ID_SHARE = 23L
 private const val ID_SUBTITLE_SETTINGS = 24L
+private const val ID_FASTPLAY_SPEED = 25L
 @SuppressLint("ShowToast")
 class PlayerOptionsDelegate(val activity: FragmentActivity, val service: PlaybackService, private val showABReapeat:Boolean = true)  {
 
@@ -108,6 +111,8 @@ class PlayerOptionsDelegate(val activity: FragmentActivity, val service: Playbac
         if (video) options.add(PlayerOption(ID_LOCK_PLAYER, R.drawable.ic_lock_player, res.getString(R.string.lock)))
         options.add(PlayerOption(ID_SLEEP, R.drawable.ic_sleep, res.getString(R.string.sleep_title)))
         if (!isChromecast) options.add(PlayerOption(ID_PLAYBACK_SPEED, R.drawable.ic_speed, res.getString(R.string.playback_speed)))
+        if (video && !Settings.showTvUi && settings.getBoolean(ENABLE_FASTPLAY, true))
+            options.add(PlayerOption(ID_FASTPLAY_SPEED, R.drawable.ic_speed, res.getString(R.string.fastplay_speed_title)))
         options.add(PlayerOption(ID_JUMP_TO, R.drawable.ic_jumpto, res.getString(R.string.jump_to_time)))
         options.add(PlayerOption(ID_EQUALIZER, R.drawable.ic_equalizer, res.getString(R.string.equalizer)))
         if (video) {
@@ -271,6 +276,10 @@ class PlayerOptionsDelegate(val activity: FragmentActivity, val service: Playbac
                 hide()
                 val subtitleSettingsDialog = SubtitleSettingsDialog()
                 subtitleSettingsDialog.show(activity.supportFragmentManager, "fragment_subtitle_settings")
+            }
+            ID_FASTPLAY_SPEED -> {
+                hide()
+                FastPlaySpeedDialog().show(activity.supportFragmentManager, "fastplay_speed")
             }
             ID_SHARE -> {
                 hide()

@@ -93,6 +93,7 @@ class VideoTouchDelegate(private val player: VideoPlayerActivity,
 
     private var lastMove: Long = 0
     private var savedRate: Float = 1f
+    private var swipeSeekPreviewForward: Boolean? = null
 
     //Seek
     private var nbTimesTaped = 0
@@ -413,18 +414,32 @@ class VideoTouchDelegate(private val player: VideoPlayerActivity,
             //Jump !
             if (seek && length > 0) player.seek(time + jump, length)
 
-            //Show the jump's size
-            if (length > 0) player.overlayDelegate.showInfo(
-                String.format(
-                    "%s%s (%s)%s",
-                    if (jump >= 0) "+" else "",
-                    Tools.millisToString(jump.toLong()),
-                    Tools.millisToString(time + jump),
-                    if (realCoef > 1) String.format(" x%.1g", 1.0 / realCoef) else ""
-                ), 50
-            )
+            //Show the target position while the finger moves, then leave it up for a moment
+            if (length > 0) showSeekPreview(time + jump, jump, jump >= 0)
             else player.overlayDelegate.showInfo(R.string.unseekable_stream, 1000)
         }
+    }
+
+    /**
+     * Show the same left/right overlay used by double tap seek while a swipe is in progress.
+     * It is only created once per direction, then its text follows the target position.
+     */
+    private fun showSeekPreview(target: Long, jump: Int, forward: Boolean) {
+        initSeekOverlay()
+        if (swipeSeekPreviewForward != forward) {
+            hideSeekOverlay(true)
+            showSeek(forward)
+            swipeSeekPreviewForward = forward
+        }
+        val textView = if (forward) seekRightText else seekLeftText
+        textView.text = String.format(
+            "%s%s (%s)",
+            if (jump >= 0) "+" else "",
+            Tools.millisToString(jump.toLong()),
+            Tools.millisToString(target)
+        )
+        player.handler.removeMessages(VideoPlayerActivity.HIDE_SEEK)
+        player.handler.sendEmptyMessageDelayed(VideoPlayerActivity.HIDE_SEEK, SEEK_TIMEOUT)
     }
 
     private fun doVolumeTouch(y_changed: Float) {
@@ -690,6 +705,7 @@ class VideoTouchDelegate(private val player: VideoPlayerActivity,
     fun hideSeekOverlay(immediate: Boolean = false) {
         if (BuildConfig.DEBUG) Log.d(this::class.java.simpleName, "hideSeekOverlay $immediate")
         seekAnimRunning = false
+        swipeSeekPreviewForward = null
         rightContainer.visibility = View.INVISIBLE
         leftContainer.visibility = View.INVISIBLE
         if (immediate) {
