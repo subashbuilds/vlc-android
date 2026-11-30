@@ -93,7 +93,9 @@ class VideoTouchDelegate(private val player: VideoPlayerActivity,
 
     private var lastMove: Long = 0
     private var savedRate: Float = 1f
-    private var swipeSeekPreviewForward: Boolean? = null
+    private var swipeSeekStartTime = -1L
+    private var lastLiveSeekTime = -1L
+    private var lastLiveSeekAt = 0L
 
     //Seek
     private var nbTimesTaped = 0
@@ -118,6 +120,8 @@ class VideoTouchDelegate(private val player: VideoPlayerActivity,
     companion object {
         private const val TAG = "VLC/VideoTouchDelegate"
         private const val SEEK_TIMEOUT = 750L
+        private const val LIVE_SEEK_INTERVAL = 100L
+        private const val LIVE_SEEK_MIN_DELTA = 250L
     }
 
     private val scaleGestureDetector by lazy(LazyThreadSafetyMode.NONE) {
@@ -179,6 +183,9 @@ class VideoTouchDelegate(private val player: VideoPlayerActivity,
                     MotionEvent.ACTION_DOWN -> {
                         touchDownMs = now
                         verticalTouchActive = false
+                        swipeSeekStartTime = -1L
+                        lastLiveSeekTime = -1L
+                        lastLiveSeekAt = 0L
                         // Audio
                         initTouchY = event.y
                         initTouchX = event.x
@@ -392,52 +399,78 @@ class VideoTouchDelegate(private val player: VideoPlayerActivity,
 
     private fun doSeekTouch(coef: Int, gesturesize: Float, seek: Boolean) {
         if (touchControls and TOUCH_FLAG_SWIPE_SEEK != 0 && initInAllowedBounds) {
+            val service = player.service ?: return
             var realCoef = coef
             if (realCoef == 0) realCoef = 1
             // No seek action if coef > 0.5 and gesturesize < 1cm
-            if (gesturesize.absoluteValue < 1 || !player.service!!.isSeekable) return
+            if (gesturesize.absoluteValue < 1 || !service.isSeekable) return
 
             if (touchAction != TOUCH_NONE && touchAction != TOUCH_TAP_SEEK) return
             touchAction = TOUCH_TAP_SEEK
 
-            val length = player.service!!.length
-            val time = player.service!!.getTime()
+            val length = service.length
+            if (length <= 0) {
+                player.overlayDelegate.showInfo(R.string.unseekable_stream, 1000)
+                return
+            }
+
+            // Keep the gesture anchored to where it started: live seeking changes the
+            // player time, and using it again would make the target collapse to the
+            // current position as soon as the first preview seek is applied.
+            val startTime = if (swipeSeekStartTime < 0) {
+                // Clear a double tap seek overlay that may still be fading out.
+                initSeekOverlay()
+                hideSeekOverlay(true)
+                service.getTime().also { swipeSeekStartTime = it }
+            } else swipeSeekStartTime
 
             // Size of the jump, 10 minutes max (600000), with a bi-cubic progression, for a 8cm gesture
             var jump = (sign(gesturesize) * (600000 * (gesturesize / 8).toDouble()
                 .pow(4.0) + 3000) / realCoef).toInt()
 
             // Adjust the jump
-            if (jump > 0 && time + jump > length) jump = (length - time).toInt()
-            if (jump < 0 && time + jump < 0) jump = (-time).toInt()
+            if (jump > 0 && startTime + jump > length) jump = (length - startTime).toInt()
+            if (jump < 0 && startTime + jump < 0) jump = (-startTime).toInt()
+            val target = (startTime + jump).coerceIn(0L, length)
 
-            //Jump !
-            if (seek && length > 0) player.seek(time + jump, length)
+            if (seek) {
+                player.seek(target, length)
+            } else {
+                liveSeekPreview(target, length)
+            }
 
             //Show the target position while the finger moves, then leave it up for a moment
-            if (length > 0) showSeekPreview(time + jump, jump, jump >= 0)
-            else player.overlayDelegate.showInfo(R.string.unseekable_stream, 1000)
+            showSeekPreview(target, jump)
         }
     }
 
     /**
-     * Show the same left/right overlay used by double tap seek while a swipe is in progress.
-     * It is only created once per direction, then its text follows the target position.
+     * Seek while the finger moves so the frame follows the gesture. Throttled because each
+     * seek flushes the decoder and seeking on every touch event would make the preview stutter.
      */
-    private fun showSeekPreview(target: Long, jump: Int, forward: Boolean) {
+    private fun liveSeekPreview(target: Long, length: Long) {
+        val now = System.currentTimeMillis()
+        if (now - lastLiveSeekAt < LIVE_SEEK_INTERVAL) return
+        if (lastLiveSeekTime >= 0 && (target - lastLiveSeekTime).absoluteValue < LIVE_SEEK_MIN_DELTA) return
+        lastLiveSeekAt = now
+        lastLiveSeekTime = target
+        player.seek(target, length, fast = true)
+    }
+
+    /**
+     * Small top-center preview used by swipe seek. It does not use the double tap overlay,
+     * which covers half of the screen.
+     */
+    private fun showSeekPreview(target: Long, jump: Int) {
         initSeekOverlay()
-        if (swipeSeekPreviewForward != forward) {
-            hideSeekOverlay(true)
-            showSeek(forward)
-            swipeSeekPreviewForward = forward
-        }
-        val textView = if (forward) seekRightText else seekLeftText
+        val textView = player.findViewById<TextView>(R.id.seekPreviewText) ?: return
         textView.text = String.format(
-            "%s%s (%s)",
+            "%s%s  (%s)",
             if (jump >= 0) "+" else "",
             Tools.millisToString(jump.toLong()),
             Tools.millisToString(target)
         )
+        textView.setVisible()
         player.handler.removeMessages(VideoPlayerActivity.HIDE_SEEK)
         player.handler.sendEmptyMessageDelayed(VideoPlayerActivity.HIDE_SEEK, SEEK_TIMEOUT)
     }
@@ -705,9 +738,12 @@ class VideoTouchDelegate(private val player: VideoPlayerActivity,
     fun hideSeekOverlay(immediate: Boolean = false) {
         if (BuildConfig.DEBUG) Log.d(this::class.java.simpleName, "hideSeekOverlay $immediate")
         seekAnimRunning = false
-        swipeSeekPreviewForward = null
         rightContainer.visibility = View.INVISIBLE
         leftContainer.visibility = View.INVISIBLE
+        player.findViewById<TextView>(R.id.seekPreviewText)?.apply {
+            setGone()
+            text = ""
+        }
         if (immediate) {
             seekRightText.animate().cancel()
             seekLeftText.animate().cancel()
