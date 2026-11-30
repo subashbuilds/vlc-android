@@ -243,10 +243,9 @@ nightly-arm64:
       - job: "webserver-fetch"
     variables:
         ARCH: arm64
-        EXTRA_BUILD_PARAM: --nightly
     artifacts:
         paths:
-            - application/app/build/outputs/apk/nightly/VLC-Android-*.apk
+            - application/app/build/outputs/apk/dev/VLC-Android-*.apk
         expire_in: 2 weeks
 
 nightly-armv7:
@@ -260,10 +259,9 @@ nightly-armv7:
       - job: "webserver-fetch"
     variables:
         ARCH: arm
-        EXTRA_BUILD_PARAM: --nightly
     artifacts:
         paths:
-            - application/app/build/outputs/apk/nightly/VLC-Android-*.apk
+            - application/app/build/outputs/apk/dev/VLC-Android-*.apk
         expire_in: 2 weeks
 
 nightly-x86:
@@ -277,10 +275,9 @@ nightly-x86:
       - job: "webserver-fetch"
     variables:
         ARCH: x86
-        EXTRA_BUILD_PARAM: --nightly
     artifacts:
         paths:
-            - application/app/build/outputs/apk/nightly/VLC-Android-*.apk
+            - application/app/build/outputs/apk/dev/VLC-Android-*.apk
         expire_in: 2 weeks
 
 nightly-x86_64:
@@ -292,10 +289,9 @@ nightly-x86_64:
       - job: "webserver-fetch"
     variables:
         ARCH: x86_64
-        EXTRA_BUILD_PARAM: --nightly
     artifacts:
         paths:
-            - application/app/build/outputs/apk/nightly/VLC-Android-*.apk
+            - application/app/build/outputs/apk/dev/VLC-Android-*.apk
         expire_in: 2 weeks
 
 # Weekly builds: build native & app code, and ship the APK as artifact for vlc4
@@ -308,10 +304,10 @@ nightly-arm64-v4:
       - job: "webserver-fetch-v4"
     variables:
         ARCH: arm64
-        EXTRA_BUILD_PARAM: -vlc4 --nightly
+        EXTRA_BUILD_PARAM: -vlc4
     artifacts:
         paths:
-            - application/app/build/outputs/apk/nightly/VLC-Android-*.apk
+            - application/app/build/outputs/apk/dev/VLC-Android-*.apk
         expire_in: 2 weeks
 
 nightly-armv7-v4:
@@ -323,10 +319,10 @@ nightly-armv7-v4:
       - job: "webserver-fetch-v4"
     variables:
         ARCH: arm
-        EXTRA_BUILD_PARAM: -vlc4 --nightly
+        EXTRA_BUILD_PARAM: -vlc4
     artifacts:
         paths:
-            - application/app/build/outputs/apk/nightly/VLC-Android-*.apk
+            - application/app/build/outputs/apk/dev/VLC-Android-*.apk
         expire_in: 2 weeks
 
 nightly-x86-v4:
@@ -338,10 +334,10 @@ nightly-x86-v4:
       - job: "webserver-fetch-v4"
     variables:
         ARCH: x86
-        EXTRA_BUILD_PARAM: -vlc4 --nightly
+        EXTRA_BUILD_PARAM: -vlc4
     artifacts:
         paths:
-            - application/app/build/outputs/apk/nightly/VLC-Android-*.apk
+            - application/app/build/outputs/apk/dev/VLC-Android-*.apk
         expire_in: 2 weeks
 
 nightly-x86_64-v4:
@@ -353,10 +349,10 @@ nightly-x86_64-v4:
       - job: "webserver-fetch-v4"
     variables:
         ARCH: x86_64
-        EXTRA_BUILD_PARAM: -vlc4 --nightly
+        EXTRA_BUILD_PARAM: -vlc4
     artifacts:
         paths:
-            - application/app/build/outputs/apk/nightly/VLC-Android-*.apk
+            - application/app/build/outputs/apk/dev/VLC-Android-*.apk
         expire_in: 2 weeks
 
 .build-libs-base:
