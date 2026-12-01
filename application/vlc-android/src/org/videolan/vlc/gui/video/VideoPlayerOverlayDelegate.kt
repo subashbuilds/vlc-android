@@ -633,6 +633,7 @@ class VideoPlayerOverlayDelegate (private val player: VideoPlayerActivity) {
                 hudBinding.statsClose.setOnClickListener { service.playlistManager.videoStatsOn.postValue(false) }
 
                 hudBinding.lifecycleOwner = player
+                refreshSeekMarkers()
                 updateOrientationIcon()
                 overlayBackground = player.findViewById(R.id.player_overlay_background)
                 if (!AndroidDevices.isChromeBook && !player.isTv
@@ -691,6 +692,21 @@ class VideoPlayerOverlayDelegate (private val player: VideoPlayerActivity) {
             R.drawable.ic_player_forward_10_disabled)
         if (!player.isLocked)
             hudBinding.playerOverlaySeekbar.isEnabled = seekable
+    }
+
+    /**
+     * Draws the chapter and subtitle cue markers of the current media on the progress bar, so a
+     * chapter or a subtitle line can be landed on deliberately.
+     */
+    fun refreshSeekMarkers() {
+        if (!::hudBinding.isInitialized) return
+        val length = player.service?.length ?: 0L
+        if (length <= 0L) {
+            hudBinding.playerOverlayMarkers.setMarkers(emptyList())
+            return
+        }
+        hudBinding.playerOverlayMarkers.setMarkers(
+                SeekMarkers.build(length, player.chapterStartTimes(), player.subtitleCueStartTimes()))
     }
 
     fun setListeners(enabled: Boolean) {
@@ -964,6 +980,7 @@ class VideoPlayerOverlayDelegate (private val player: VideoPlayerActivity) {
     fun showControls(show: Boolean) {
         if (show && player.isInPictureInPictureMode) return
         if (::hudBinding.isInitialized) {
+            if (show) refreshSeekMarkers()
             hudBinding.playerOverlayPlay.visibility = if (show) View.VISIBLE else View.INVISIBLE
             if (seekButtons) {
                 hudBinding.playerOverlayRewind.visibility = if (show) View.VISIBLE else View.INVISIBLE

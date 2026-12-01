@@ -257,6 +257,21 @@
                 vlc:layout_constraintStart_toStartOf="parent"
                 vlc:mediamax="@{(int)progress.length}" />
 
+        <org.videolan.vlc.gui.view.SeekMarkerBar
+                android:id="@+id/player_overlay_markers"
+                android:layout_width="0dp"
+                android:layout_height="24dp"
+                android:clickable="false"
+                android:focusable="false"
+                android:importantForAccessibility="no"
+                android:layoutDirection="ltr"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                vlc:layout_constraintBottom_toBottomOf="@+id/player_overlay_seekbar"
+                vlc:layout_constraintEnd_toEndOf="@+id/player_overlay_seekbar"
+                vlc:layout_constraintStart_toStartOf="@+id/player_overlay_seekbar"
+                vlc:layout_constraintTop_toTopOf="@+id/player_overlay_seekbar" />
+
         <androidx.constraintlayout.widget.ConstraintLayout
                 android:id="@+id/bookmark_marker_container"
                 android:layout_width="0dp"

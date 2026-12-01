@@ -67,6 +67,8 @@ class SrtSubtitleProvider(
 
     override fun cueAt(timeMs: Long): SubtitleCue? = index.cueAt(timeMs)
 
+    override fun cueStartTimes(): List<Long> = index.startTimes
+
     override fun release() {
         index = CueIndex()
     }

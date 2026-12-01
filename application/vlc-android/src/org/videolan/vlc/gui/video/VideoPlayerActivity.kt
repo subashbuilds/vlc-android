@@ -2171,6 +2171,25 @@ open class VideoPlayerActivity : AppCompatActivity(), PlaybackService.Callback, 
         }
     }
 
+    /** Chapter start times (ms) of the current media, for scrub haptics and progress markers. */
+    fun chapterStartTimes(): List<Long> =
+            service?.getChapters(-1)?.map { it.timeOffset } ?: emptyList()
+
+    /** Subtitle cue start times (ms) known by the overlay, for progress bar markers. */
+    fun subtitleCueStartTimes(): List<Long> = subtitleOverlayDelegate.cueStartTimes()
+
+    /**
+     * Seeks for a live scrub preview. The media session state is only published by the final
+     * [seek] of the gesture: rebuilding it for every preview frame was what made it stutter.
+     */
+    internal fun previewSeek(position: Long, fast: Boolean) {
+        service?.let { service ->
+            forcedTime = position
+            lastTime = service.getTime()
+            service.previewSeek(position, fast)
+        }
+    }
+
     fun resizeVideo() = resizeDelegate.resizeVideo()
 
     fun displayResize() = resizeDelegate.displayResize()

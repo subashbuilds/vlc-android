@@ -8,10 +8,12 @@ import android.content.res.Configuration
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.DisplayMetrics
 import android.util.Log
 import android.util.TypedValue
+import android.view.HapticFeedbackConstants
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -30,6 +32,7 @@ import com.google.android.material.circularreveal.CircularRevealCompat
 import com.google.android.material.circularreveal.CircularRevealFrameLayout
 import org.videolan.libvlc.MediaPlayer
 import org.videolan.medialibrary.Tools
+import org.videolan.medialibrary.interfaces.media.MediaWrapper
 import org.videolan.resources.AndroidDevices
 import org.videolan.resources.AndroidDevices.isTv
 import org.videolan.tools.dp
@@ -39,10 +42,11 @@ import org.videolan.tools.setVisible
 import org.videolan.vlc.BuildConfig
 import org.videolan.vlc.R
 import org.videolan.vlc.gui.view.HalfCircleView
+import org.videolan.vlc.util.isSchemeNetwork
+import org.videolan.vlc.util.isSchemeStreaming
+import java.io.File
 import kotlin.math.absoluteValue
-import kotlin.math.pow
 import kotlin.math.roundToInt
-import kotlin.math.sign
 
 const val TOUCH_FLAG_AUDIO_VOLUME = 1
 const val TOUCH_FLAG_BRIGHTNESS = 1 shl 1
@@ -94,8 +98,15 @@ class VideoTouchDelegate(private val player: VideoPlayerActivity,
     private var lastMove: Long = 0
     private var savedRate: Float = 1f
     private var swipeSeekStartTime = -1L
-    private var lastLiveSeekTime = -1L
-    private var lastLiveSeekAt = 0L
+    private var lastScrubTarget = -1L
+    private var scrubSession: ScrubSession? = null
+    private var pendingScrubTarget = -1L
+    private var scrubPumpScheduled = false
+    private var seekPreviewView: TextView? = null
+    private var scrubVolumeOriginal = -1
+    private var scrubAudioDucked = false
+    private var scrubAudioGeneration = 0
+    private var audioRestoreRunnables: List<Runnable> = emptyList()
 
     //Seek
     private var nbTimesTaped = 0
@@ -120,8 +131,6 @@ class VideoTouchDelegate(private val player: VideoPlayerActivity,
     companion object {
         private const val TAG = "VLC/VideoTouchDelegate"
         private const val SEEK_TIMEOUT = 750L
-        private const val LIVE_SEEK_INTERVAL = 100L
-        private const val LIVE_SEEK_MIN_DELTA = 250L
     }
 
     private val scaleGestureDetector by lazy(LazyThreadSafetyMode.NONE) {
@@ -146,6 +155,7 @@ class VideoTouchDelegate(private val player: VideoPlayerActivity,
         when {
             player.isPlaylistVisible -> {
                 touchAction = TOUCH_IGNORE
+                abandonScrub()
                 player.overlayDelegate.togglePlaylist()
                 return true
             }
@@ -154,6 +164,7 @@ class VideoTouchDelegate(private val player: VideoPlayerActivity,
                     scaleGestureDetector.onTouchEvent(event)
                     if (scaleGestureDetector.isInProgress) {
                         touchAction = TOUCH_IGNORE
+                        abandonScrub()
                         return true
                     }
                 }
@@ -184,8 +195,8 @@ class VideoTouchDelegate(private val player: VideoPlayerActivity,
                         touchDownMs = now
                         verticalTouchActive = false
                         swipeSeekStartTime = -1L
-                        lastLiveSeekTime = -1L
-                        lastLiveSeekAt = 0L
+                        lastScrubTarget = -1L
+                        abandonScrub()
                         // Audio
                         initTouchY = event.y
                         initTouchX = event.x
@@ -248,6 +259,13 @@ class VideoTouchDelegate(private val player: VideoPlayerActivity,
                             player.updateViewpoint(yaw, pitch, 0f)
                         }
                     }
+                    MotionEvent.ACTION_CANCEL -> {
+                        if (touchAction == TOUCH_TAP_SEEK) abandonScrub()
+                        touchAction = TOUCH_NONE
+                        touchX = -1f
+                        touchY = -1f
+                        return true
+                    }
                     MotionEvent.ACTION_UP -> {
                         // FastPlay
                         if (touchAction == TOUCH_FASTPLAY) {
@@ -281,6 +299,8 @@ class VideoTouchDelegate(private val player: VideoPlayerActivity,
                         }
 
                         handler.removeCallbacksAndMessages(null)
+                        // Do not leave the audio ducked if a restore ramp was pending on this handler
+                        if (scrubVolumeOriginal >= 0) restoreScrubAudio()
 
                         if (now - touchDownMs > ViewConfiguration.getDoubleTapTimeout()) {
                             //it was not a tap
@@ -375,6 +395,7 @@ class VideoTouchDelegate(private val player: VideoPlayerActivity,
 
     fun clearTouchAction() {
         touchAction = TOUCH_NONE
+        abandonScrub()
     }
 
     private fun doVerticalTouchAction(y_changed: Float) {
@@ -406,7 +427,6 @@ class VideoTouchDelegate(private val player: VideoPlayerActivity,
             if (gesturesize.absoluteValue < 1 || !service.isSeekable) return
 
             if (touchAction != TOUCH_NONE && touchAction != TOUCH_TAP_SEEK) return
-            touchAction = TOUCH_TAP_SEEK
 
             val length = service.length
             if (length <= 0) {
@@ -414,47 +434,189 @@ class VideoTouchDelegate(private val player: VideoPlayerActivity,
                 return
             }
 
+            if (touchAction == TOUCH_NONE) {
+                // The big double tap overlay may still be fading out: replace it with the small preview
+                initSeekOverlay()
+                hideSeekOverlay(true)
+            }
+            touchAction = TOUCH_TAP_SEEK
+            // Lower the audio so the live seeks do not stutter through the speaker
+            if (!scrubAudioDucked) duckScrubAudio()
+
+            val session = scrubSession ?: beginScrub(length).also { scrubSession = it }
+
             // Keep the gesture anchored to where it started: live seeking changes the
             // player time, and using it again would make the target collapse to the
             // current position as soon as the first preview seek is applied.
             val startTime = if (swipeSeekStartTime < 0) {
-                // Clear a double tap seek overlay that may still be fading out.
-                initSeekOverlay()
-                hideSeekOverlay(true)
-                service.getTime().also { swipeSeekStartTime = it }
+                service.getTime().also {
+                    swipeSeekStartTime = it
+                    lastScrubTarget = it
+                }
             } else swipeSeekStartTime
 
-            // Size of the jump, 10 minutes max (600000), with a bi-cubic progression, for a 8cm gesture
-            var jump = (sign(gesturesize) * (600000 * (gesturesize / 8).toDouble()
-                .pow(4.0) + 3000) / realCoef).toInt()
+            val jump = SeekJumpCalculator.jumpMs(gesturesize, realCoef, startTime, length)
+            val rawTarget = (startTime + jump).coerceIn(0L, length)
+            // Chapters and subtitle lines act as magnets, so a deliberate landing does not depend
+            // on a pixel-perfect finger position.
+            val target = SeekSnap.snap(rawTarget, length, session.chapterStarts, session.cueStarts)
 
-            // Adjust the jump
-            if (jump > 0 && startTime + jump > length) jump = (length - startTime).toInt()
-            if (jump < 0 && startTime + jump < 0) jump = (-startTime).toInt()
-            val target = (startTime + jump).coerceIn(0L, length)
-
-            if (seek) {
-                player.seek(target, length)
-            } else {
-                liveSeekPreview(target, length)
+            // A short tick each time the scrub crosses a chapter start, so a boundary can be found
+            // without looking at the screen.
+            if (lastScrubTarget >= 0 && session.chapters.hasCrossed(lastScrubTarget, target)) {
+                performChapterTick()
             }
+            lastScrubTarget = target
+
+            if (seek) finishScrub(target, length) else offerScrubTarget(target)
 
             //Show the target position while the finger moves, then leave it up for a moment
-            showSeekPreview(target, jump)
+            val previewJump = (target - startTime)
+                    .coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
+            showSeekPreview(target, previewJump)
         }
     }
 
     /**
-     * Seek while the finger moves so the frame follows the gesture. Throttled because each
-     * seek flushes the decoder and seeking on every touch event would make the preview stutter.
+     * Snapshot of what the current gesture needs: the media profile, the chapter and cue magnets,
+     * and the seek pacing. Built once when the finger starts moving, so a live gesture never
+     * re-reads the player state.
      */
-    private fun liveSeekPreview(target: Long, length: Long) {
-        val now = System.currentTimeMillis()
-        if (now - lastLiveSeekAt < LIVE_SEEK_INTERVAL) return
-        if (lastLiveSeekTime >= 0 && (target - lastLiveSeekTime).absoluteValue < LIVE_SEEK_MIN_DELTA) return
-        lastLiveSeekAt = now
-        lastLiveSeekTime = target
-        player.seek(target, length, fast = true)
+    private fun beginScrub(length: Long): ScrubSession {
+        val media = player.service?.currentMediaWrapper
+        val scheme = media?.uri?.scheme
+        val isNetwork = scheme != null && (isSchemeStreaming(scheme) || scheme.isSchemeNetwork())
+        val profile = SeekScrubTuning.profileFor(ScrubMediaInfo(
+                lengthMs = length,
+                isNetwork = isNetwork,
+                isLocalFile = scheme == null || scheme == "file",
+                videoHeight = media?.height ?: 0,
+                estimatedBitrateKbps = estimateBitrateKbps(media, length)
+        ))
+        val chapterStarts = player.chapterStartTimes()
+        val cueStarts = player.subtitleCueStartTimes()
+        return ScrubSession(
+                profile = profile,
+                chapters = ChapterBoundaryTracker(chapterStarts),
+                chapterStarts = chapterStarts,
+                cueStarts = cueStarts,
+                scheduler = ScrubSeekScheduler(profile)
+        )
+    }
+
+    /**
+     * Bitrate of a local file, in kbps, computed from its size and duration (bits per millisecond
+     * is kilobits per second). Remote media and unknown sizes report 0, which disables the
+     * frame-accurate profile.
+     */
+    private fun estimateBitrateKbps(media: MediaWrapper?, lengthMs: Long): Long {
+        if (media == null || lengthMs <= 0L) return 0L
+        val scheme = media.uri.scheme
+        if (scheme != null && scheme != "file") return 0L
+        val path = media.uri.path ?: return 0L
+        val bytes = runCatching { File(path).length() }.getOrDefault(0L)
+        if (bytes <= 0L) return 0L
+        return bytes * 8L / lengthMs
+    }
+
+    /** Queues the newest preview position; the pump coalesces the seeks it produces. */
+    private fun offerScrubTarget(target: Long) {
+        pendingScrubTarget = target
+        if (scrubPumpScheduled) return
+        scrubPumpScheduled = true
+        handler.post(scrubPumpRunnable)
+    }
+
+    /**
+     * Issues at most one preview seek per profile interval, always to the newest target and never
+     * while the previous seek is still being applied (the next delay follows its measured cost).
+     * That is what keeps the frames following the finger without starving the decoder.
+     */
+    private val scrubPumpRunnable = object : Runnable {
+        override fun run() {
+            scrubPumpScheduled = false
+            val session = scrubSession ?: return
+            val target = pendingScrubTarget
+            if (target < 0) return
+            val now = SystemClock.elapsedRealtime()
+            if (session.scheduler.shouldIssue(target, now)) {
+                val seekStart = SystemClock.elapsedRealtime()
+                player.previewSeek(target, session.profile.mode == ScrubSeekMode.FAST)
+                session.lastSeekCostMs = SystemClock.elapsedRealtime() - seekStart
+                session.scheduler.record(target, seekStart)
+                if (pendingScrubTarget == target) pendingScrubTarget = -1L
+            }
+            if (pendingScrubTarget >= 0 && scrubSession === session) {
+                scrubPumpScheduled = true
+                handler.postDelayed(this, SeekScrubTuning.nextDelayMs(session.profile, session.lastSeekCostMs))
+            }
+        }
+    }
+
+    private fun stopScrubPump() {
+        scrubPumpScheduled = false
+        pendingScrubTarget = -1L
+        handler.removeCallbacks(scrubPumpRunnable)
+    }
+
+    /** Release: land exactly on the previewed position and bring the audio back smoothly. */
+    private fun finishScrub(target: Long, length: Long) {
+        stopScrubPump()
+        scrubSession = null
+        lastScrubTarget = -1L
+        player.seek(target, length, fast = false)
+        restoreScrubAudio()
+    }
+
+    private fun abandonScrub() {
+        stopScrubPump()
+        scrubSession = null
+        lastScrubTarget = -1L
+        restoreScrubAudio()
+    }
+
+    /** Lowers the playback volume for the duration of the gesture, without touching the stream. */
+    private fun duckScrubAudio() {
+        val service = player.service ?: return
+        val current = service.volume
+        if (scrubVolumeOriginal < 0) {
+            if (current <= 0) return
+            scrubVolumeOriginal = current
+        }
+        scrubAudioGeneration++
+        clearAudioRestoreCallbacks()
+        val ducked = AudioDuckRamp.duckedVolume(scrubVolumeOriginal)
+        if (ducked != current) service.setVolume(ducked)
+        scrubAudioDucked = true
+    }
+
+    /** Ramps the playback volume back up, so the end of a scrub is not a jump in loudness. */
+    private fun restoreScrubAudio() {
+        val original = scrubVolumeOriginal
+        if (original < 0) return
+        scrubAudioDucked = false
+        scrubAudioGeneration++
+        val generation = scrubAudioGeneration
+        clearAudioRestoreCallbacks()
+        val steps = AudioDuckRamp.restoreSteps(player.service?.volume ?: original, original)
+        val runnables = steps.map { step -> Runnable { player.service?.setVolume(step.volume) } }
+        val forgetOriginal = Runnable {
+            if (scrubAudioGeneration == generation) scrubVolumeOriginal = -1
+        }
+        audioRestoreRunnables = runnables + forgetOriginal
+        runnables.forEachIndexed { index, runnable ->
+            handler.postDelayed(runnable, steps[index].delayMs)
+        }
+        handler.postDelayed(forgetOriginal, steps.last().delayMs)
+    }
+
+    private fun clearAudioRestoreCallbacks() {
+        audioRestoreRunnables.forEach { handler.removeCallbacks(it) }
+        audioRestoreRunnables = emptyList()
+    }
+
+    private fun performChapterTick() {
+        player.window?.decorView?.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
     }
 
     /**
@@ -462,8 +624,7 @@ class VideoTouchDelegate(private val player: VideoPlayerActivity,
      * which covers half of the screen.
      */
     private fun showSeekPreview(target: Long, jump: Int) {
-        initSeekOverlay()
-        val textView = player.findViewById<TextView>(R.id.seekPreviewText) ?: return
+        val textView = previewTextView() ?: return
         textView.text = String.format(
             "%s%s  (%s)",
             if (jump >= 0) "+" else "",
@@ -473,6 +634,12 @@ class VideoTouchDelegate(private val player: VideoPlayerActivity,
         textView.setVisible()
         player.handler.removeMessages(VideoPlayerActivity.HIDE_SEEK)
         player.handler.sendEmptyMessageDelayed(VideoPlayerActivity.HIDE_SEEK, SEEK_TIMEOUT)
+    }
+
+    private fun previewTextView(): TextView? {
+        seekPreviewView?.let { return it }
+        initSeekOverlay()
+        return player.findViewById<TextView>(R.id.seekPreviewText)?.also { seekPreviewView = it }
     }
 
     private fun doVolumeTouch(y_changed: Float) {
@@ -737,6 +904,12 @@ class VideoTouchDelegate(private val player: VideoPlayerActivity,
 
     fun hideSeekOverlay(immediate: Boolean = false) {
         if (BuildConfig.DEBUG) Log.d(this::class.java.simpleName, "hideSeekOverlay $immediate")
+        // A timeout can fire while the finger still holds a scrub: keep the duck and the pump in
+        // that case, they belong to the gesture and are released when it ends.
+        if (scrubSession == null) {
+            stopScrubPump()
+            restoreScrubAudio()
+        }
         seekAnimRunning = false
         rightContainer.visibility = View.INVISIBLE
         leftContainer.visibility = View.INVISIBLE
@@ -768,6 +941,21 @@ class VideoTouchDelegate(private val player: VideoPlayerActivity,
 
     private fun initSeekOverlay() = player.findViewById<ViewStubCompat>(R.id.player_seek_stub)?.setVisible()
 
+}
+
+/**
+ * What one swipe needs to keep its preview smooth: the media profile, the chapter and subtitle
+ * magnets, and the pacing of the live seeks.
+ */
+private class ScrubSession(
+    val profile: ScrubProfile,
+    val chapters: ChapterBoundaryTracker,
+    val chapterStarts: List<Long>,
+    val cueStarts: List<Long>,
+    val scheduler: ScrubSeekScheduler
+) {
+    /** Time the last preview seek took, used to pace the next one. */
+    var lastSeekCostMs: Long = 0L
 }
 
 data class ScreenConfig(val metrics: DisplayMetrics, val xRange: Int, val yRange: Int, val orientation: Int)

@@ -212,6 +212,10 @@ class SubtitleOverlayController(
         coroutineContext.cancel()
     }
 
+    /** Start times (ms) of the cues of the source being drawn, for the progress bar markers. */
+    fun cueStartTimes(): List<Long> =
+            if (enabled) provider?.cueStartTimes() ?: emptyList() else emptyList()
+
     /** Recompute the displayed cue from the playback clock (main thread). */
     fun resync() {
         val p = provider ?: return

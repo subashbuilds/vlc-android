@@ -247,6 +247,12 @@ class EmbeddedSubtitleProvider(
         return currentIndex.cueAt(timeMs)
     }
 
+    override fun cueStartTimes(): List<Long> {
+        val currentIndex = index
+        if (currentIndex.isEmpty) return emptyList()
+        return currentIndex.startTimes
+    }
+
     override fun release() {
         loaded = false
         worker?.cancel()

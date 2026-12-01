@@ -367,6 +367,14 @@ class SubtitleOverlayDelegate(private val activity: VideoPlayerActivity) :
 
     // ---- subtitle handling ----
 
+    /** Start times (ms) of the cues the overlay draws, for the progress bar markers. */
+    fun cueStartTimes(): List<Long> = controller?.cueStartTimes() ?: emptyList()
+
+    /** Refreshes the chapter/cue markers of the progress bar after a subtitle change. */
+    private fun refreshProgressMarkers() {
+        if (activity.overlayDelegate.isHudBindingInitialized()) activity.overlayDelegate.refreshSeekMarkers()
+    }
+
     /** Discards the previous media's state and restores the new media's external subtitle, if any. */
     private fun onMediaChanged() {
         val location = activity.service?.currentMediaWrapper?.location
@@ -384,6 +392,7 @@ class SubtitleOverlayDelegate(private val activity: VideoPlayerActivity) :
         // (media meta, preferred language) being applied by the player itself.
         nativeSubtitleBeforeOverlay = null
         restoreSubtitle()
+        refreshProgressMarkers()
     }
 
     /** Forgets what the overlay draws, without touching the controller or VLC's track. */
@@ -441,6 +450,7 @@ class SubtitleOverlayDelegate(private val activity: VideoPlayerActivity) :
             activeEmbeddedTrackId = null
             rendersSubtitle = true
             syncNativeSubtitleRendering()
+            refreshProgressMarkers()
             return
         }
         // Not readable as SubRip (deleted file, unsupported content...): hand the rendering back to
@@ -450,6 +460,7 @@ class SubtitleOverlayDelegate(private val activity: VideoPlayerActivity) :
             rendersSubtitle = false
             restoreNativeSubtitleRendering()
         }
+        refreshProgressMarkers()
     }
 
     /**
@@ -486,6 +497,7 @@ class SubtitleOverlayDelegate(private val activity: VideoPlayerActivity) :
         if (rendersSubtitle) {
             clearRenderingState()
             controller?.unload()
+            refreshProgressMarkers()
         }
         if (trackId == NO_NATIVE_SUBTITLE || trackId == NO_TRACK) return false
 
@@ -546,6 +558,7 @@ class SubtitleOverlayDelegate(private val activity: VideoPlayerActivity) :
             syncNativeSubtitleRendering()
             rememberSubtitleTrack(trackId)
         }
+        refreshProgressMarkers()
     }
 
     /**

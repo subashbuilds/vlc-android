@@ -76,6 +76,12 @@ interface SubtitleCueProvider {
 
     /** Release any resources the provider held. */
     fun release()
+
+    /**
+     * Start times (in milliseconds) of the cues this provider currently knows, used to draw
+     * subtitle markers on the progress bar.
+     */
+    fun cueStartTimes(): List<Long> = emptyList()
 }
 
 /** Stable ID prefix used to tag external-file cues inside [SubtitleCue.trackId]. */
@@ -115,6 +121,9 @@ class CueIndex(cues: List<SubtitleCue> = emptyList()) {
         for (i in this.cues.indices) tree[size + i] = this.cues[i].endMs
         for (i in size - 1 downTo 1) tree[i] = maxOf(tree[i shl 1], tree[(i shl 1) or 1])
     }
+
+    /** Start times of the indexed cues, in ascending order. */
+    val startTimes: List<Long> = this.cues.map { it.startMs }
 
     /** True when no cue was indexed. */
     val isEmpty: Boolean get() = cues.isEmpty()

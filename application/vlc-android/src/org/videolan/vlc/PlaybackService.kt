@@ -1866,6 +1866,20 @@ class PlaybackService : MediaBrowserServiceCompat(), LifecycleOwner, CoroutineSc
         if (fromUser && isPaused) showNotification()
     }
 
+    /**
+     * Seeks for a live scrub preview, without publishing the media session state.
+     *
+     * A scrub issues many seeks per second. Publishing on every one of them rebuilt the whole
+     * [PlaybackStateCompat] (and its queue window) on the main thread, which made the preview
+     * stutter; the position the user lands on publishes normally when the gesture ends.
+     */
+    @MainThread
+    fun previewSeek(time: Long, fast: Boolean) {
+        val shouldFast = fast || (!playlistManager.isBenchmark && settings.getBoolean(KEY_ALWAYS_FAST_SEEK, false))
+        playlistManager.player.setTime(time, shouldFast)
+        playlistManager.player.updateProgress(time)
+    }
+
     @MainThread
     fun updateViewpoint(yaw: Float, pitch: Float, roll: Float, fov: Float, absolute: Boolean): Boolean {
         return playlistManager.player.updateViewpoint(yaw, pitch, roll, fov, absolute)
