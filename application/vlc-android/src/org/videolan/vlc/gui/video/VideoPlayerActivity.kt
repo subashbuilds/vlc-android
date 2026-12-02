@@ -462,7 +462,7 @@ open class VideoPlayerActivity : AppCompatActivity(), PlaybackService.Callback, 
             MotionEvent.ACTION_UP -> {
                 val seekBar = view as? SeekBar
                 if (!isFinishing && seekBar != null && service?.isSeekable == true) {
-                    val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+                    val touchSlop = ViewConfiguration.get(applicationContext).scaledTouchSlop.toFloat()
                     if (SeekBarSnap.isTap(seekBarDownX, seekBarDownTime, event.x, event.eventTime, touchSlop)) {
                         val tapped = SeekBarSnap.progressAt(
                                 event.x, seekBar.width, seekBar.paddingLeft, seekBar.paddingRight, seekBar.max)
