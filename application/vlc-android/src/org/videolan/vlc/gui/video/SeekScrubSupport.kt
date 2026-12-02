@@ -13,6 +13,7 @@ package org.videolan.vlc.gui.video
 
 import kotlin.math.abs
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.math.sign
 
@@ -211,11 +212,11 @@ data class SeekMarker(val timeMs: Long, val fraction: Float, val kind: SeekMarke
  * the whole movie stays represented.
  */
 object SeekMarkers {
-    /** Maximum number of markers drawn on the bar. */
-    const val MAX_MARKERS = 240
+    /** Maximum number of markers drawn on the bar, kept low so the bar stays legible. */
+    const val MAX_MARKERS = 72
 
     /** Minimum horizontal distance between two markers, as a fraction of the bar. */
-    const val MIN_GAP_FRACTION = 0.0012f
+    const val MIN_GAP_FRACTION = 0.006f
 
     fun build(
         lengthMs: Long,
@@ -373,6 +374,89 @@ class ScrubSeekScheduler(private val profile: ScrubProfile) {
     private companion object {
         const val NO_TARGET = Long.MIN_VALUE
     }
+}
+
+/**
+ * Geometry and snapping of the HUD progress bar.
+ *
+ * The bar maps a touch to time the same way the SeekBar maps a drag, so a tap lands where the
+ * thumb would. On a tap the tolerances are widened to a few dp of the bar: a finger aims at a
+ * tick in pixels, and a fixed millisecond tolerance would be unreachable on a long movie. A drag
+ * keeps the precise scrub tolerances, so the thumb only sticks when it is really on a marker.
+ */
+object SeekBarSnap {
+    /** A touch shorter than this is a tap rather than a drag. */
+    const val TAP_TIMEOUT_MS = 300L
+
+    /** Radius, in dp of the bar, around a chapter marker that attracts a tap. */
+    const val CHAPTER_TAP_RADIUS_DP = 4f
+
+    /** Radius, in dp of the bar, around a subtitle cue that attracts a tap. */
+    const val CUE_TAP_RADIUS_DP = 2f
+
+    /** Time under a touch at [x], following the SeekBar's own progress mapping. */
+    fun progressAt(
+        x: Float,
+        width: Int,
+        paddingStart: Int,
+        paddingEnd: Int,
+        max: Int
+    ): Int {
+        if (max <= 0 || width <= 0) return 0
+        val available = width - paddingStart - paddingEnd
+        if (available <= 0) return 0
+        val fraction = ((x - paddingStart) / available.toFloat()).coerceIn(0f, 1f)
+        return (fraction * max).roundToInt()
+    }
+
+    /**
+     * Time a marker can be from a tap, at [radiusDp] of the bar, never less than [minimumMs].
+     */
+    fun toleranceMs(
+        lengthMs: Long,
+        barWidthPx: Int,
+        radiusDp: Float,
+        density: Float,
+        minimumMs: Long
+    ): Long {
+        if (lengthMs <= 0L || barWidthPx <= 0 || density <= 0f) return minimumMs.coerceAtLeast(0L)
+        val radiusPx = radiusDp * density
+        val distanceMs = (lengthMs.toDouble() * radiusPx / barWidthPx).roundToLong()
+        return maxOf(minimumMs, distanceMs)
+    }
+
+    /** Snaps a progress value in the [0, max] range to the nearest magnet within tolerance. */
+    fun snapProgress(
+        progress: Int,
+        max: Int,
+        chapterStartsMs: List<Long>,
+        cueStartsMs: List<Long>,
+        chapterToleranceMs: Long = SeekSnap.CHAPTER_TOLERANCE_MS,
+        cueToleranceMs: Long = SeekSnap.CUE_TOLERANCE_MS
+    ): Int {
+        if (max <= 0) return 0
+        val clamped = progress.coerceIn(0, max)
+        return SeekSnap.snap(
+                clamped.toLong(),
+                max.toLong(),
+                chapterStartsMs,
+                cueStartsMs,
+                chapterToleranceMs,
+                cueToleranceMs
+        ).toInt().coerceIn(0, max)
+    }
+
+    /** True when a still, short touch is a tap rather than a drag. */
+    fun isTap(
+        downX: Float,
+        downTimeMs: Long,
+        upX: Float,
+        upTimeMs: Long,
+        touchSlopPx: Float,
+        timeoutMs: Long = TAP_TIMEOUT_MS
+    ): Boolean = upTimeMs >= downTimeMs &&
+            upTimeMs - downTimeMs <= timeoutMs &&
+            abs(upX - downX) <= touchSlopPx
 }
 
 /**

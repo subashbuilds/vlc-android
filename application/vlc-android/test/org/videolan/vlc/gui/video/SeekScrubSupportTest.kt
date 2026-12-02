@@ -232,6 +232,14 @@ class SeekScrubSupportTest {
         assertTrue(SeekMarkers.build(0L, listOf(1_000L), listOf(2_000L)).isEmpty())
     }
 
+    @Test
+    fun theDefaultMarkerBudgetKeepsTheBarReadable() {
+        val cues = (1..2_000).map { it * 400L }
+        val markers = SeekMarkers.build(1_000_000L, emptyList(), cues)
+        assertEquals(72, SeekMarkers.MAX_MARKERS)
+        assertEquals(SeekMarkers.MAX_MARKERS, markers.size)
+    }
+
     // ---- deliberate landing ----
 
     @Test

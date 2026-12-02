@@ -59,6 +59,7 @@ import android.view.SurfaceView
 import android.view.View
 import android.view.View.OnClickListener
 import android.view.View.OnLongClickListener
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.animation.Animation
 import android.view.animation.AnimationSet
@@ -271,6 +272,10 @@ open class VideoPlayerActivity : AppCompatActivity(), PlaybackService.Callback, 
     lateinit var settings: SharedPreferences
 
     private var isDragging: Boolean = false
+    private var seekBarDownX = 0f
+    private var seekBarDownTime = 0L
+    private var seekSnapCacheKey: String? = null
+    private var seekSnapChapterCache: List<Long> = emptyList()
     var isShowing: Boolean = false
     var isShowingDialog: Boolean = false
     internal var isLoading: Boolean = false
@@ -425,18 +430,55 @@ open class VideoPlayerActivity : AppCompatActivity(), PlaybackService.Callback, 
         override fun onStopTrackingTouch(seekBar: SeekBar) {
             isDragging = false
             overlayDelegate.showOverlay(true)
-            seek(seekBar.progress.toLong(), fromUser = true, fast = false)
+            val target = snappedSeekBarProgress(seekBar, seekBar.progress)
+            if (seekBar.progress != target) seekBar.progress = target
+            seek(target.toLong(), fromUser = true, fast = false)
         }
 
         override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
             if (!isFinishing && fromUser && service?.isSeekable == true) {
-                seek(progress.toLong(), fromUser, isDragging)
-                if (service?.length != 0L) overlayDelegate.showInfo(Tools.millisToString(progress.toLong()), 1000)
+                val target = snappedSeekBarProgress(seekBar, progress)
+                seek(target.toLong(), fromUser, isDragging)
+                if (service?.length != 0L) overlayDelegate.showInfo(Tools.millisToString(target.toLong()), 1000)
             }
             if (fromUser) {
                 overlayDelegate.showOverlay(true)
                 overlayDelegate.hudBinding.playerOverlaySeekbar.forceAccessibilityUpdate()
             }
+        }
+    }
+
+    /**
+     * Tapping the progress bar jumps to the tapped point, snapped to a nearby chapter or subtitle
+     * cue. The SeekBar keeps handling drags itself; only a still, short touch is a tap.
+     */
+    val seekBarTouchListener = View.OnTouchListener { view, event ->
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                seekBarDownX = event.x
+                seekBarDownTime = event.eventTime
+                false
+            }
+            MotionEvent.ACTION_UP -> {
+                val seekBar = view as? SeekBar
+                if (!isFinishing && seekBar != null && service?.isSeekable == true) {
+                    val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+                    if (SeekBarSnap.isTap(seekBarDownX, seekBarDownTime, event.x, event.eventTime, touchSlop)) {
+                        val tapped = SeekBarSnap.progressAt(
+                                event.x, seekBar.width, seekBar.paddingLeft, seekBar.paddingRight, seekBar.max)
+                        val target = snappedSeekBarProgress(seekBar, tapped, tap = true)
+                        // The SeekBar ends the touch with onStopTrackingTouch, which seeks the
+                        // snapped progress. Setting it here is what makes that final seek snap.
+                        if (seekBar.progress != target) seekBar.progress = target
+                        if (service?.length != 0L)
+                            overlayDelegate.showInfo(Tools.millisToString(target.toLong()), 1000)
+                        overlayDelegate.showOverlay(true)
+                        overlayDelegate.hudBinding.playerOverlaySeekbar.forceAccessibilityUpdate()
+                    }
+                }
+                false
+            }
+            else -> false
         }
     }
 
@@ -2177,6 +2219,39 @@ open class VideoPlayerActivity : AppCompatActivity(), PlaybackService.Callback, 
 
     /** Subtitle cue start times (ms) known by the overlay, for progress bar markers. */
     fun subtitleCueStartTimes(): List<Long> = subtitleOverlayDelegate.cueStartTimes()
+
+    /** Chapters of the current media, read once per media instead of on every progress change. */
+    private fun seekSnapChapters(): List<Long> {
+        val key = service?.currentMediaWrapper?.uri?.toString() ?: ""
+        if (key != seekSnapCacheKey) {
+            seekSnapCacheKey = key
+            seekSnapChapterCache = chapterStartTimes()
+        }
+        return seekSnapChapterCache
+    }
+
+    /**
+     * Snaps a HUD progress value to a chapter start or a subtitle cue. A drag keeps the precise
+     * scrub tolerances; a tap widens them to a few dp of the bar, since a finger aims in pixels.
+     */
+    internal fun snappedSeekBarProgress(seekBar: SeekBar, progress: Int, tap: Boolean = false): Int {
+        val length = service?.length ?: 0L
+        if (length <= 0L || seekBar.max <= 0) return progress
+        val chapters = seekSnapChapters()
+        val cues = subtitleCueStartTimes()
+        val chapterTolerance = if (tap) {
+            val barWidth = seekBar.width - seekBar.paddingLeft - seekBar.paddingRight
+            SeekBarSnap.toleranceMs(length, barWidth, SeekBarSnap.CHAPTER_TAP_RADIUS_DP,
+                    resources.displayMetrics.density, SeekSnap.CHAPTER_TOLERANCE_MS)
+        } else SeekSnap.CHAPTER_TOLERANCE_MS
+        val cueTolerance = if (tap) {
+            val barWidth = seekBar.width - seekBar.paddingLeft - seekBar.paddingRight
+            SeekBarSnap.toleranceMs(length, barWidth, SeekBarSnap.CUE_TAP_RADIUS_DP,
+                    resources.displayMetrics.density, SeekSnap.CUE_TOLERANCE_MS)
+        } else SeekSnap.CUE_TOLERANCE_MS
+        return SeekBarSnap.snapProgress(progress, seekBar.max, chapters, cues,
+                chapterTolerance, cueTolerance)
+    }
 
     /**
      * Seeks for a live scrub preview. The media session state is only published by the final
