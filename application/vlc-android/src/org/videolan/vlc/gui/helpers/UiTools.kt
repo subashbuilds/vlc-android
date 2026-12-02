@@ -565,7 +565,7 @@ object UiTools {
             LicenseDialog.newInstance(LibraryWithLicense(activity.getString(R.string.app_name),activity.getString(R.string.about_copyright) , activity.getString(R.string.about_license), licenseText, "https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt")).show(activity.supportFragmentManager, "LicenseDialog")
         }
 
-        val donationsButton = v.findViewById<CardView>(R.id.donationsButton)
+        val donationsButton = v.findViewById<View>(R.id.donationsButton)
 //        VLCBilling.getInstance(activity.application).addStatusListener {
 //            manageDonationVisibility(activity,donationsButton)
 //        }

@@ -334,6 +334,15 @@
     <string name="about_version">Version</string>
     <string name="about_repository">GitHub repository</string>
     <string name="about_repository_summary" translatable="false">subashbuilds/vlc-android</string>
+    <string name="about_repository_url" translatable="false">github.com/subashbuilds/vlc-android</string>
+    <string name="about_repository_note">Source code, issues and releases</string>
+    <string name="about_for_android">for Android</string>
+    <string name="about_open_source">Open source</string>
+    <string name="about_open_source_summary">VLC for Android is free software: you can study it, share it and change it. It ships under the GNU General Public License v2.0, without warranty.</string>
+    <string name="about_license_short" translatable="false">GPL</string>
+    <string name="about_license_version" translatable="false">2.0</string>
+    <string name="about_project">Project</string>
+    <string name="about_footer">Built on the work of VideoLAN and the VLC community.</string>
     <string name="about_license_text" translatable="false"></string>
     <string name="vlc_authors">and VLC Authors.</string>
     <string name="is_compiled_by">Compiled by</string>
