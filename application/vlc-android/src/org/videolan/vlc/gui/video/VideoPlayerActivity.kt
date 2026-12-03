@@ -438,6 +438,9 @@ open class VideoPlayerActivity : AppCompatActivity(), PlaybackService.Callback, 
         override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
             if (!isFinishing && fromUser && service?.isSeekable == true) {
                 val target = snappedSeekBarProgress(seekBar, progress)
+                // Move the thumb onto the magnet too. Seeking alone would leave the handle under
+                // the finger, which is why a drag never seemed to snap.
+                if (target != progress) seekBar.progress = target
                 seek(target.toLong(), fromUser, isDragging)
                 if (service?.length != 0L) overlayDelegate.showInfo(Tools.millisToString(target.toLong()), 1000)
             }
@@ -2239,16 +2242,17 @@ open class VideoPlayerActivity : AppCompatActivity(), PlaybackService.Callback, 
         if (length <= 0L || seekBar.max <= 0) return progress
         val chapters = seekSnapChapters()
         val cues = subtitleCueStartTimes()
-        val chapterTolerance = if (tap) {
-            val barWidth = seekBar.width - seekBar.paddingLeft - seekBar.paddingRight
-            SeekBarSnap.toleranceMs(length, barWidth, SeekBarSnap.CHAPTER_TAP_RADIUS_DP,
-                    resources.displayMetrics.density, SeekSnap.CHAPTER_TOLERANCE_MS)
-        } else SeekSnap.CHAPTER_TOLERANCE_MS
-        val cueTolerance = if (tap) {
-            val barWidth = seekBar.width - seekBar.paddingLeft - seekBar.paddingRight
-            SeekBarSnap.toleranceMs(length, barWidth, SeekBarSnap.CUE_TAP_RADIUS_DP,
-                    resources.displayMetrics.density, SeekSnap.CUE_TOLERANCE_MS)
-        } else SeekSnap.CUE_TOLERANCE_MS
+        val barWidth = seekBar.width - seekBar.paddingLeft - seekBar.paddingRight
+        val density = resources.displayMetrics.density
+        // Chapters are magnetised in points of the bar, both while dragging and while tapping,
+        // so the pull is felt whatever the length of the media.
+        val chapterTolerance = SeekBarSnap.toleranceMs(length, barWidth,
+                if (tap) SeekBarSnap.CHAPTER_TAP_RADIUS_DP else SeekBarSnap.CHAPTER_DRAG_RADIUS_DP,
+                density, SeekSnap.CHAPTER_TOLERANCE_MS)
+        // A subtitle cue is a much finer target on a drag; only a tap widens it to the bar.
+        val cueTolerance = if (tap) SeekBarSnap.toleranceMs(length, barWidth,
+                SeekBarSnap.CUE_TAP_RADIUS_DP, density, SeekSnap.CUE_TOLERANCE_MS)
+        else SeekSnap.CUE_TOLERANCE_MS
         return SeekBarSnap.snapProgress(progress, seekBar.max, chapters, cues,
                 chapterTolerance, cueTolerance)
     }

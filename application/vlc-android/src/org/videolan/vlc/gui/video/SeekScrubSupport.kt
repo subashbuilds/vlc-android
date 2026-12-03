@@ -304,8 +304,9 @@ object SeekMarkers {
  * kind of marker.
  */
 object SeekSnap {
-    const val CHAPTER_TOLERANCE_MS = 900L
-    const val CUE_TOLERANCE_MS = 350L
+    /** Wide enough that a chapter pulls a swipe in before it reaches the exact millisecond. */
+    const val CHAPTER_TOLERANCE_MS = 4_000L
+    const val CUE_TOLERANCE_MS = 900L
 
     fun snap(
         targetMs: Long,
@@ -393,6 +394,13 @@ object SeekBarSnap {
 
     /** Radius, in dp of the bar, around a subtitle cue that attracts a tap. */
     const val CUE_TAP_RADIUS_DP = 2f
+
+    /**
+     * Radius, in dp of the bar, around a chapter marker that attracts a drag. A millisecond
+     * tolerance is under a pixel on a feature film, so the magnet is measured in points of the
+     * bar instead, which is what the thumb actually feels.
+     */
+    const val CHAPTER_DRAG_RADIUS_DP = 2f
 
     /** Time under a touch at [x], following the SeekBar's own progress mapping. */
     fun progressAt(

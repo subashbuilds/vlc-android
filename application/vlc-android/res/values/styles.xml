@@ -862,16 +862,20 @@
         so the rest of the theme (and the home bottom bar background) is left untouched.
         The dark variants of these styles live in values-night/styles.xml.
     -->
+    <!--
+        The default interface colour is the orange of the VLC cone (#FF8800), used as is instead
+        of the darker shade other accents need to stay readable.
+    -->
     <style name="ThemeOverlay.VLC.Accent.Orange" parent="">
-        <item name="colorPrimary">@color/accent_orange_800</item>
+        <item name="colorPrimary">@color/accent_orange_500</item>
         <item name="colorPrimaryDark">@color/accent_orange_700</item>
-        <item name="colorSecondary">@color/accent_orange_800</item>
-        <item name="colorAccent">@color/accent_orange_800</item>
-        <item name="colorControlHighlight">@color/accent_orange_800</item>
+        <item name="colorSecondary">@color/accent_orange_500</item>
+        <item name="colorAccent">@color/accent_orange_500</item>
+        <item name="colorControlHighlight">@color/accent_orange_500</item>
         <item name="colorOnSecondary">@color/grey50</item>
         <item name="primary_focus">@color/accent_orange_focus</item>
         <item name="bottom_navigation_focus">@color/accent_orange_ripple</item>
-        <item name="audio_browser_separator">@color/accent_orange_800</item>
+        <item name="audio_browser_separator">@color/accent_orange_500</item>
     </style>
 
     <style name="ThemeOverlay.VLC.Accent.Blue" parent="">

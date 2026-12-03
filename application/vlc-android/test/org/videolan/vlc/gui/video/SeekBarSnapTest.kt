@@ -44,6 +44,20 @@ class SeekBarSnapTest {
     }
 
     @Test
+    fun aChapterDragIsMagnetisedInPointsOfTheBar() {
+        assertEquals(7_200L, SeekBarSnap.toleranceMs(3_600_000L, 1000,
+                SeekBarSnap.CHAPTER_DRAG_RADIUS_DP, 1f, SeekSnap.CHAPTER_TOLERANCE_MS))
+    }
+
+    @Test
+    fun theDefaultMagnetsReachFartherThanAPixel() {
+        assertEquals(1_000_000L, SeekSnap.snap(
+                1_003_000L, 3_600_000L, listOf(1_000_000L), emptyList()))
+        assertEquals(1_000_000L, SeekSnap.snap(
+                999_500L, 3_600_000L, emptyList(), listOf(1_000_000L)))
+    }
+
+    @Test
     fun toleranceNeverGoesBelowItsMinimum() {
         assertEquals(900L, SeekBarSnap.toleranceMs(3_600_000L, 1000, 0.01f, 1f, 900L))
         assertEquals(900L, SeekBarSnap.toleranceMs(3_600_000L, 0, 4f, 3f, 900L))
