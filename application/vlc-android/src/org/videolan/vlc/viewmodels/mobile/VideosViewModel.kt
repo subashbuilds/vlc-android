@@ -35,12 +35,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.videolan.medialibrary.interfaces.media.Folder
 import org.videolan.medialibrary.interfaces.media.MediaWrapper
+import org.videolan.medialibrary.interfaces.Medialibrary
 import org.videolan.medialibrary.interfaces.media.VideoGroup
 import org.videolan.medialibrary.media.MediaLibraryItem
 import org.videolan.resources.GROUP_VIDEOS_FOLDER
+import org.videolan.resources.util.getFromMl
 import org.videolan.resources.GROUP_VIDEOS_NAME
 import org.videolan.resources.GROUP_VIDEOS_NONE
 import org.videolan.tools.KEY_GROUP_VIDEOS
+import org.videolan.tools.PLAYBACK_HISTORY
 import org.videolan.tools.Settings
 import org.videolan.tools.isStarted
 import org.videolan.vlc.BuildConfig
@@ -98,6 +101,11 @@ class VideosViewModel(context: Context, type: VideoGroupingType, val folder: Fol
     }
     companion object {
 
+        /** Watched percentage from which a video counts as finished. */
+        private const val FINISHED_PERCENT = 95L
+
+        /** Distance from the end from which a video counts as finished. */
+        private const val FINISHED_MARGIN_MS = 10_000L
 
         // Define a custom key for your dependency
         val PARENT_GROUP_KEY = object : CreationExtras.Key<VideoGroup?> {}
@@ -208,11 +216,34 @@ class VideosViewModel(context: Context, type: VideoGroupingType, val folder: Fol
     }
 
     fun playAll(activity: FragmentActivity?, position: Int = 0) {
-        if (activity?.isStarted() == true) when (groupingType) {
-            VideoGroupingType.NONE -> MediaUtils.playAll(activity, provider as VideosProvider, position, false)
-            VideoGroupingType.FOLDER -> MediaUtils.playAllTracks(activity, (provider as FoldersProvider), position, false)
-            VideoGroupingType.NAME -> MediaUtils.playAllTracks(activity, (provider as VideoGroupsProvider), null, false)
+        if (activity?.isStarted() != true) return
+        // The main video list continues where the user left off. A folder, a group or a search
+        // result keeps its own first item, which is what the play button shows there.
+        if (position != 0 || folder != null || group != null || filterQuery != null) {
+            playProvider(activity, position)
+            return
         }
+        viewModelScope.launch {
+            val lastPlayed = if (settings.getBoolean(PLAYBACK_HISTORY, true))
+                context.getFromMl { history(Medialibrary.HISTORY_TYPE_LOCAL)?.firstOrNull { it.isResumableVideo() } }
+            else null
+            if (lastPlayed != null) MediaUtils.openMedia(activity, lastPlayed)
+            else playProvider(activity, 0)
+        }
+    }
+
+    private fun playProvider(activity: FragmentActivity, position: Int) = when (groupingType) {
+        VideoGroupingType.NONE -> MediaUtils.playAll(activity, provider as VideosProvider, position, false)
+        VideoGroupingType.FOLDER -> MediaUtils.playAllTracks(activity, (provider as FoldersProvider), position, false)
+        VideoGroupingType.NAME -> MediaUtils.playAllTracks(activity, (provider as VideoGroupsProvider), null, false)
+    }
+
+    /** A video of the history that can still be continued, unlike a finished one. */
+    private fun MediaWrapper.isResumableVideo(): Boolean {
+        if (type != MediaWrapper.TYPE_VIDEO || !isPresent || length <= 0L || time <= 0L) return false
+        val finishedByRatio = time * 100L >= length * FINISHED_PERCENT
+        val finishedByMargin = time >= length - FINISHED_MARGIN_MS
+        return !finishedByRatio && !finishedByMargin
     }
 
     internal fun playAudio(activity: FragmentActivity?, media: MediaWrapper) {

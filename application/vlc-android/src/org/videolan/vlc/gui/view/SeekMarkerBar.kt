@@ -26,7 +26,7 @@ import org.videolan.vlc.gui.video.SeekMarker
  * Discreet tick layer drawn over the player progress bar.
  *
  * Every marker uses the same small tick: a progress bar already carries the position and the
- * buffered range, so chapters and subtitle cues only need to whisper where they are.
+ * buffered range, so chapter boundaries only need to whisper where they are.
  */
 class SeekMarkerBar @JvmOverloads constructor(
     context: Context,

@@ -2220,7 +2220,7 @@ open class VideoPlayerActivity : AppCompatActivity(), PlaybackService.Callback, 
     fun chapterStartTimes(): List<Long> =
             service?.getChapters(-1)?.map { it.timeOffset } ?: emptyList()
 
-    /** Subtitle cue start times (ms) known by the overlay, for progress bar markers. */
+    /** Subtitle cue start times (ms) known by the overlay, for scrub snapping. */
     fun subtitleCueStartTimes(): List<Long> = subtitleOverlayDelegate.cueStartTimes()
 
     /** Chapters of the current media, read once per media instead of on every progress change. */

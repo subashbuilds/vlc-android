@@ -695,8 +695,8 @@ class VideoPlayerOverlayDelegate (private val player: VideoPlayerActivity) {
     }
 
     /**
-     * Draws the chapter and subtitle cue markers of the current media on the progress bar, so a
-     * chapter or a subtitle line can be landed on deliberately.
+     * Draws the chapter markers of the current media on the progress bar, so a chapter boundary can
+     * be landed on deliberately.
      */
     fun refreshSeekMarkers() {
         if (!::hudBinding.isInitialized) return
@@ -706,7 +706,7 @@ class VideoPlayerOverlayDelegate (private val player: VideoPlayerActivity) {
             return
         }
         hudBinding.playerOverlayMarkers.setMarkers(
-                SeekMarkers.build(length, player.chapterStartTimes(), player.subtitleCueStartTimes()))
+                SeekMarkers.build(length, player.chapterStartTimes()))
     }
 
     fun setListeners(enabled: Boolean) {

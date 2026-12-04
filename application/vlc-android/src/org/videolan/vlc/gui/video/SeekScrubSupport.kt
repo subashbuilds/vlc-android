@@ -191,25 +191,22 @@ class ChapterBoundaryTracker(chapterStartsMs: List<Long>) {
     fun hasCrossed(fromMs: Long, toMs: Long): Boolean = crossings(fromMs, toMs).isNotEmpty()
 }
 
-/** What a progress bar marker stands for. */
-enum class SeekMarkerKind { CHAPTER, SUBTITLE }
-
 /**
- * A marker of the progress bar.
+ * A chapter marker of the progress bar.
  *
  * @property timeMs position in the media timeline.
  * @property fraction position on the bar, from 0 to 1.
- * @property kind chapter or subtitle cue.
  */
-data class SeekMarker(val timeMs: Long, val fraction: Float, val kind: SeekMarkerKind)
+data class SeekMarker(val timeMs: Long, val fraction: Float)
 
 /**
- * Builds the chapter and subtitle cue markers drawn on the progress bar.
+ * Builds the chapter markers drawn on the progress bar.
  *
- * Chapter markers win over subtitle cues drawn at the same place, and points closer than
- * [MIN_GAP_FRACTION] are merged so a densely subtitled movie does not turn the bar into a solid
- * block. When more cues than [MAX_MARKERS] remain, they are sampled evenly over the timeline so
- * the whole movie stays represented.
+ * Only chapters are drawn. Subtitle cues follow the subtitle track and the part of it the overlay
+ * has loaded, so marking them filled the bar with ticks that moved and changed as subtitles were
+ * switched or loaded. Points closer than [MIN_GAP_FRACTION] are merged so a finely chaptered media
+ * does not turn the bar into a solid block, and when more chapters than [MAX_MARKERS] remain they
+ * are sampled evenly over the timeline so the whole media stays represented.
  */
 object SeekMarkers {
     /** Maximum number of markers drawn on the bar, kept low so the bar stays legible. */
@@ -221,7 +218,6 @@ object SeekMarkers {
     fun build(
         lengthMs: Long,
         chapterStartsMs: List<Long>,
-        cueStartsMs: List<Long>,
         maxMarkers: Int = MAX_MARKERS,
         minGapFraction: Float = MIN_GAP_FRACTION
     ): List<SeekMarker> {
@@ -234,25 +230,8 @@ object SeekMarkers {
                         .sortedBy { it.first }
                         .toList(),
                 gap
-        ).take(maxMarkers)
-        val chapterMarkers = chapters.map { SeekMarker(it.first, it.second, SeekMarkerKind.CHAPTER) }
-        val cueBudget = maxMarkers - chapterMarkers.size
-        if (cueBudget <= 0) return chapterMarkers
-        val cues = dropNearChapters(
-                cluster(
-                        cueStartsMs.asSequence()
-                                .filter { it > 0L && it < lengthMs }
-                                .map { it to it.toFloat() / lengthMs }
-                                .sortedBy { it.first }
-                                .toList(),
-                        gap
-                ),
-                chapters,
-                gap
         )
-        val selectedCues = subsample(cues, cueBudget)
-                .map { SeekMarker(it.first, it.second, SeekMarkerKind.SUBTITLE) }
-        return (chapterMarkers + selectedCues).sortedBy { it.fraction }
+        return subsample(chapters, maxMarkers).map { SeekMarker(it.first, it.second) }
     }
 
     /** Keeps the first point of every group closer than [minGap] to the previous kept one. */
@@ -261,24 +240,6 @@ object SeekMarkers {
         val kept = ArrayList<Pair<Long, Float>>(points.size)
         for (point in points) {
             if (kept.isEmpty() || point.second - kept[kept.size - 1].second >= minGap) kept.add(point)
-        }
-        return kept
-    }
-
-    /** Removes the cues drawn at the same place as a chapter marker. */
-    private fun dropNearChapters(
-        cues: List<Pair<Long, Float>>,
-        chapters: List<Pair<Long, Float>>,
-        minGap: Float
-    ): List<Pair<Long, Float>> {
-        if (chapters.isEmpty() || cues.isEmpty()) return cues
-        val kept = ArrayList<Pair<Long, Float>>(cues.size)
-        var chapterIndex = 0
-        for (cue in cues) {
-            while (chapterIndex < chapters.size && chapters[chapterIndex].second < cue.second - minGap) chapterIndex++
-            val nearChapter = chapterIndex < chapters.size &&
-                    abs(chapters[chapterIndex].second - cue.second) < minGap
-            if (!nearChapter) kept.add(cue)
         }
         return kept
     }

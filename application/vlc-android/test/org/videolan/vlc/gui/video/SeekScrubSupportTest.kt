@@ -172,35 +172,20 @@ class SeekScrubSupportTest {
     // ---- progress bar markers ----
 
     @Test
-    fun chaptersAndSubtitleCuesBecomeMarkers() {
+    fun chaptersBecomeMarkers() {
         val markers = SeekMarkers.build(
                 1_000_000L,
-                listOf(500_000L),
-                listOf(250_000L, 750_000L)
+                listOf(250_000L, 500_000L)
         )
-        assertEquals(listOf(250_000L, 500_000L, 750_000L), markers.map { it.timeMs })
-        assertEquals(listOf(SeekMarkerKind.SUBTITLE, SeekMarkerKind.CHAPTER, SeekMarkerKind.SUBTITLE),
-                markers.map { it.kind })
+        assertEquals(listOf(250_000L, 500_000L), markers.map { it.timeMs })
         assertEquals(0.25f, markers[0].fraction, 0.0001f)
         assertEquals(0.5f, markers[1].fraction, 0.0001f)
     }
 
     @Test
-    fun cueUnderAChapterMarkerIsDropped() {
+    fun chaptersCloserThanTheMinimumGapAreMerged() {
         val markers = SeekMarkers.build(
                 1_000_000L,
-                listOf(500_000L),
-                listOf(500_500L, 750_000L)
-        )
-        assertEquals(listOf(500_000L, 750_000L), markers.map { it.timeMs })
-        assertEquals(SeekMarkerKind.CHAPTER, markers.first().kind)
-    }
-
-    @Test
-    fun cuesCloserThanTheMinimumGapAreMerged() {
-        val markers = SeekMarkers.build(
-                1_000_000L,
-                emptyList(),
                 listOf(500_000L, 500_500L, 700_000L)
         )
         assertEquals(listOf(500_000L, 700_000L), markers.map { it.timeMs })
@@ -210,18 +195,16 @@ class SeekScrubSupportTest {
     fun markersOutsideTheMediaAreIgnored() {
         val markers = SeekMarkers.build(
                 1_000_000L,
-                listOf(0L, 1_000_000L, 1_500_000L),
-                listOf(-200L, 1_000_001L)
+                listOf(-200L, 0L, 1_000_000L, 1_500_000L)
         )
         assertTrue(markers.isEmpty())
     }
 
     @Test
-    fun denseSubtitleCuesAreEvenlySampled() {
-        val cues = (1..2_000).map { it * 500L }
-        val markers = SeekMarkers.build(1_000_000L, emptyList(), cues, maxMarkers = 20)
+    fun denseChaptersAreEvenlySampled() {
+        val chapters = (1..2_000).map { it * 500L }
+        val markers = SeekMarkers.build(1_000_000L, chapters, maxMarkers = 20, minGapFraction = 0f)
         assertEquals(20, markers.size)
-        assertTrue(markers.all { it.kind == SeekMarkerKind.SUBTITLE })
         assertTrue(markers.first().fraction < 0.05f)
         assertTrue(markers.last().fraction > 0.9f)
         assertEquals(markers.sortedBy { it.timeMs }, markers)
@@ -229,13 +212,13 @@ class SeekScrubSupportTest {
 
     @Test
     fun noLengthMeansNoMarkers() {
-        assertTrue(SeekMarkers.build(0L, listOf(1_000L), listOf(2_000L)).isEmpty())
+        assertTrue(SeekMarkers.build(0L, listOf(1_000L)).isEmpty())
     }
 
     @Test
     fun theDefaultMarkerBudgetKeepsTheBarReadable() {
-        val cues = (1..2_000).map { it * 400L }
-        val markers = SeekMarkers.build(1_000_000L, emptyList(), cues)
+        val chapters = (1..2_000).map { it * 400L }
+        val markers = SeekMarkers.build(1_000_000L, chapters, minGapFraction = 0f)
         assertEquals(72, SeekMarkers.MAX_MARKERS)
         assertEquals(SeekMarkers.MAX_MARKERS, markers.size)
     }
