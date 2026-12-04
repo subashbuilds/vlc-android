@@ -21,20 +21,31 @@
 package org.videolan.vlc.providers.medialibrary
 
 import android.content.Context
+import android.util.Log
 import androidx.core.content.edit
 import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.viewModelScope
 import androidx.paging.Config
 import androidx.paging.DataSource
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.PagingSource
+import androidx.paging.PagingState
 import androidx.paging.PositionalDataSource
+import androidx.paging.cachedIn
 import androidx.paging.toLiveData
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.videolan.medialibrary.interfaces.Medialibrary
 import org.videolan.medialibrary.interfaces.media.MediaWrapper
 import org.videolan.medialibrary.media.MediaLibraryItem
 import org.videolan.resources.MEDIALIBRARY_PAGE_SIZE
 import org.videolan.resources.util.HeaderProvider
+import org.videolan.resources.util.waitForML
 import org.videolan.tools.Settings
 import org.videolan.vlc.PlaybackService
 import org.videolan.vlc.media.MediaUtils
@@ -44,6 +55,7 @@ import org.videolan.vlc.util.SortModule
 import org.videolan.vlc.viewmodels.SortableModel
 import kotlin.math.min
 
+private const val TAG = "VLC/MedialibraryProvider"
 abstract class MedialibraryProvider<T : MediaLibraryItem>(val context: Context, val model: SortableModel) : HeaderProvider(),
         SortModule
 {
@@ -63,6 +75,13 @@ abstract class MedialibraryProvider<T : MediaLibraryItem>(val context: Context, 
             field = value
         }
 
+    lateinit var pagingSource:MedialibraryPagingSource
+    val pager = Pager(PagingConfig(pageSize = MEDIALIBRARY_PAGE_SIZE, initialLoadSize = MEDIALIBRARY_PAGE_SIZE)) {
+        pagingSource = MedialibraryPagingSource()
+        pagingSource
+    }.flow
+        .cachedIn(model.viewModelScope)
+
     open val isVideoPermDependant = false
     open val isAudioPermDependant = false
 
@@ -76,7 +95,7 @@ abstract class MedialibraryProvider<T : MediaLibraryItem>(val context: Context, 
             prefetchDistance = MEDIALIBRARY_PAGE_SIZE / 5,
             enablePlaceholders = true,
             initialLoadSizeHint = MEDIALIBRARY_PAGE_SIZE,
-            maxSize = MEDIALIBRARY_PAGE_SIZE *2
+            maxSize = MEDIALIBRARY_PAGE_SIZE * 2
     )
 
     val pagedList by lazy(LazyThreadSafetyMode.NONE) { MLDatasourceFactory().toLiveData(pagingConfig) }
@@ -113,6 +132,17 @@ abstract class MedialibraryProvider<T : MediaLibraryItem>(val context: Context, 
     abstract fun getTotalCount(): Int
     abstract fun getPage(loadSize: Int, startposition: Int): Array<T>
     abstract fun getAll(): Array<out T>
+
+    /**
+     * Load all the items, page by page. Blocking: call it from a background thread.
+     */
+    fun loadAll(): List<T> = buildList {
+        while (true) {
+            val page = getPage(MEDIALIBRARY_PAGE_SIZE, size)
+            addAll(page)
+            if (page.size < MEDIALIBRARY_PAGE_SIZE) break
+        }
+    }
 
     override fun sort(sort: Int) {
         if (canSortBy(sort)) {
@@ -153,15 +183,19 @@ abstract class MedialibraryProvider<T : MediaLibraryItem>(val context: Context, 
             (isAudioPermDependant && !Permissions.canReadAudios(context))
 
     fun refresh(): Boolean {
-        if ((isRefreshing && medialibrary.isWorking) || !medialibrary.isStarted || !this::dataSource.isInitialized) return false
+        if ((isRefreshing && medialibrary.isWorking) || !medialibrary.isStarted || (!this::dataSource.isInitialized && !this::pagingSource.isInitialized)) return false
         if (checkPermissions()) {
             loading.postValue(false)
             return false
         }
         privateHeaders.clear()
-        if (!dataSource.isInvalid) {
+        if (::dataSource.isInitialized && !dataSource.isInvalid) {
             isRefreshing = true
             dataSource.invalidate()
+        }
+        if (::pagingSource.isInitialized && !pagingSource.invalid) {
+            isRefreshing = true
+            pagingSource.invalidate()
         }
         return true
     }
@@ -205,5 +239,42 @@ abstract class MedialibraryProvider<T : MediaLibraryItem>(val context: Context, 
 
     inner class MLDatasourceFactory : DataSource.Factory<Int, T>() {
         override fun create() = MLDataSource().also { dataSource = it }
+    }
+
+    /**
+     * Paging 3 source. Keys are page indexes: page `n` holds the items from `n * MEDIALIBRARY_PAGE_SIZE`.
+     */
+    inner class MedialibraryPagingSource() : PagingSource<Int, T>() {
+        override suspend fun load(params: LoadParams<Int>): LoadResult<Int, T> {
+            if (checkPermissions()) {
+                loading.postValue(false)
+                return LoadResult.Page(data = emptyList(), prevKey = null, nextKey = null)
+            }
+            return try {
+                val pageIndex = params.key ?: 0
+                val page = withContext(Dispatchers.IO) {
+                    waitForML()
+                    getPage(MEDIALIBRARY_PAGE_SIZE, pageIndex * MEDIALIBRARY_PAGE_SIZE)
+                }
+                LoadResult.Page(
+                    data = page.toList(),
+                    prevKey = if (pageIndex > 0) pageIndex - 1 else null,
+                    nextKey = if (page.size < MEDIALIBRARY_PAGE_SIZE) null else pageIndex + 1,
+                    itemsBefore = pageIndex * MEDIALIBRARY_PAGE_SIZE
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, e.message, e)
+                LoadResult.Error(e)
+            } finally {
+                if (params is LoadParams.Refresh) isRefreshing = !medialibrary.isStarted
+            }
+        }
+
+        override fun getRefreshKey(state: PagingState<Int, T>): Int? {
+            // Reload the page containing the last accessed item
+            return state.anchorPosition?.let { it / MEDIALIBRARY_PAGE_SIZE }
+        }
     }
 }

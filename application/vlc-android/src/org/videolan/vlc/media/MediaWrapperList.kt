@@ -102,21 +102,15 @@ class MediaWrapperList {
      * Move a media from one position to another
      *
      * @param startPosition start position
-     * @param endPosition end position
+     * @param endPosition final position of the moved media
      * @throws IndexOutOfBoundsException
      */
     @Synchronized
     fun move(startPosition: Int, endPosition: Int) {
-        if (!(isValid(startPosition)
-                        && endPosition >= 0 && endPosition <= internalList.size))
+        if (!(isValid(startPosition) && isValid(endPosition)))
             throw IndexOutOfBoundsException("Indexes out of range")
-
-        val toMove = internalList[startPosition]
-        internalList.removeAt(startPosition)
-        if (startPosition >= endPosition)
-            internalList.add(endPosition, toMove)
-        else
-            internalList.add(endPosition - 1, toMove)
+        val toMove = internalList.removeAt(startPosition)
+        internalList.add(endPosition, toMove)
         signalEventListeners(EVENT_MOVED, startPosition, endPosition, toMove.location)
     }
 

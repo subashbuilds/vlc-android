@@ -7,6 +7,8 @@ import android.os.Build
 import androidx.core.content.edit
 import androidx.lifecycle.MutableLiveData
 import androidx.preference.PreferenceManager
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import org.videolan.tools.Settings.audioControlsChangeListener
 import org.videolan.tools.Settings.init
 import org.videolan.tools.Settings.initPostMigration
@@ -38,6 +40,8 @@ object Settings : SingletonHolder<SharedPreferences, Context>({ init(it.applicat
     var remoteAccessEnabled = MutableLiveData(false)
     var fastplaySpeed = 2f
     private var audioControlsChangeListener: (() -> Unit)? = null
+    private val _audioControlsChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val audioControlsChanges = _audioControlsChanges.asSharedFlow()
     lateinit var device : DeviceInfo
         private set
 
@@ -98,6 +102,7 @@ object Settings : SingletonHolder<SharedPreferences, Context>({ init(it.applicat
      * Trigger the [audioControlsChangeListener] to update the UI
      */
     fun onAudioControlsChanged() {
+        _audioControlsChanges.tryEmit(Unit)
         audioControlsChangeListener?.invoke()
     }
 
@@ -148,6 +153,8 @@ const val KEY_MEDIALIBRARY_AUTO_RESCAN = "auto_rescan"
 const val KEY_TV_ONBOARDING_DONE = "key_tv_onboarding_done"
 const val KEY_INCOGNITO = "incognito_mode"
 const val KEY_LAST_WHATS_NEW = "last_whats_new"
+const val KEY_LAST_WHATS_NEW_BETA = "last_whats_new_beta"
+const val KEY_LAST_WHATS_NEW_NIGHTLY = "last_whats_new_nightly"
 const val KEY_SHOW_WHATS_NEW = "show_whats_new"
 const val KEY_LAST_UPDATE_TIME = "last_update_time"
 const val KEY_SHOW_UPDATE = "show_update"
@@ -178,7 +185,7 @@ const val KEY_AUDIO_LONG_JUMP_DELAY = "audio_long_jump_delay"
 const val KEY_AUDIO_FORCE_SHUFFLE = "audio_force_shuffle"
 const val KEY_AUDIO_SHOW_TRACK_NUMBERS = "audio_show_track_numbers"
 const val KEY_AUDIO_SHOW_CHAPTER_BUTTONS = "audio_show_chapter_buttons"
-const val KEY_AUDIO_SHOW_BOOkMARK_BUTTONS = "audio_show_bookmark_buttons"
+const val KEY_AUDIO_SHOW_BOOKMARK_BUTTONS = "audio_show_bookmark_buttons"
 const val KEY_AUDIO_SHOW_BOOKMARK_MARKERS = "audio_show_bookmark_markers"
 const val KEY_PERSISTENT_INCOGNITO = "persistent_incognito"
 const val KEY_BROWSE_NETWORK = "browse_network"
@@ -412,6 +419,7 @@ const val KEY_OPENGL = "opengl"
 
 //Control settings
 const val KEY_BLURRED_COVER_BACKGROUND = "blurred_cover_background"
+const val KEY_AUDIO_FORCE_OPEN_PLAYER = "audio_force_open_player"
 
 
 //Advanced

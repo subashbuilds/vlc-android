@@ -2,59 +2,80 @@
 # Build system & Plugins
 agp = "9.4.1"
 kotlin = "2.2.10"
-kotlinx-coroutines = "1.7.1"
+kotlinx-coroutines = "1.10.2"
 ksp = "2.3.6"
+serialization-plugin = "2.1.20"
+hilt = "2.55"
+androidx-hilt-navigation-compose = "1.2.0"
 vanniktech-publish = "0.34.0"
 desugar-jdk-libs = "2.0.4"
 
 # AndroidX Core & UI
-androidx-core = "1.12.0"
-androidx-appcompat = "1.6.1"
-androidx-activity = "1.8.2"
-androidx-fragment = "1.6.2"
+androidx-core = "1.17.0"
+androidx-appcompat = "1.7.1"
+androidx-activity = "1.12.3"
+androidx-fragment = "1.8.9"
 androidx-annotation = "1.7.1"
-androidx-recyclerview = "1.3.2"
+androidx-recyclerview = "1.4.0"
 androidx-preference = "1.2.1"
-androidx-constraintlayout = "2.1.4"
-androidx-viewpager2 = "1.0.0"
-androidx-window = "1.1.0"
-androidx-media = "1.6.0"
-androidx-car-app = "1.7.0-beta03"
+androidx-constraintlayout = "2.2.1"
+androidx-viewpager2 = "1.1.0"
+androidx-window = "1.5.1"
+androidx-media = "1.7.1"
+androidx-car-app = "1.7.0"
 androidx-palette = "1.0.0"
-androidx-gridlayout = "1.0.0"
+androidx-gridlayout = "1.1.0"
 androidx-multidex = "2.0.1"
 androidx-legacy = "1.0.0"
 
 # Architecture Components
-lifecycle = "2.5.1"
+lifecycle = "2.10.0"
 room = "2.6.1"
-paging = "3.2.1"
+paging = "3.4.0"
 
 # TV / Leanback
 androidx-leanback = "1.0.0"
+androidx-tvprovider = "1.1.0"
+
+# Compose
+compose-bom = "2026.05.01"
+compose-ui = "1.11.2"
+tv-lifecycle-runtime = "2.10.0"
+activity-compose = "1.13.0"
+tv-compose = "1.0.1"
+tv-foundation = "1.0.0-alpha12"
+compose-foundation = "1.9.0"
+compose-material3 = "1.4.0"
+paging-compose = "3.5.0"
+compose-animation-graphics = "1.11.2"
+compose-material-icons = "1.7.8"
+kotlinx-collections-immutable = "0.5.0"
+navigation3 = "1.1.2"
+lifecycle-viewmodel-navigation3 = "2.10.0"
+kotlinx-serialization = "1.11.0"
 
 # Material Design
-material = "1.11.0"
+material = "1.13.0"
 
 # Database & Network
-sqlite-jdbc = "3.36.0"
+sqlite-jdbc = "3.51.1.0"
 retrofit = "2.7.1"
 moshi = "1.8.0"
-ktor = "2.3.7"
+ktor = "2.3.13"
 okhttp = "4.2.1"
 
 # Utility Third Party
-konfetti = "2.0.4"
-zxing = "3.4.0"
+konfetti = "2.0.5"
+zxing = "3.5.4"
 colorpicker = "1.1.0"
 leakcanary = "2.12"
 
 # Testing
 junit = "4.13.2"
 junit-ext = "1.1.5"
-espresso = "3.5.1"
+espresso = "3.7.0"
 mockito = "2.25.0"
-mockk = "1.9.3"
+mockk = "1.13.13"
 powermock = "2.0.2"
 robolectric = "4.14.1"
 arch-core-testing = "2.2.0"
@@ -64,7 +85,7 @@ orchestrator = "1.4.2"
 test-core = "1.5.0"
 uiautomator = "2.2.0"
 falcon = "2.2.0"
-screengrab = "2.1.0"
+screengrab = "2.1.1"
 
 [libraries]
 # Desugaring
@@ -118,7 +139,37 @@ androidx-paging-runtime-ktx = { module = "androidx.paging:paging-runtime-ktx", v
 # Leanback / TV
 androidx-leanback = { module = "androidx.leanback:leanback", version.ref = "androidx-leanback" }
 androidx-leanback-preference = { module = "androidx.leanback:leanback-preference", version.ref = "androidx-leanback" }
-androidx-tvprovider = { module = "androidx.tvprovider:tvprovider", version.ref = "androidx-leanback" }
+androidx-tvprovider = { module = "androidx.tvprovider:tvprovider", version.ref = "androidx-tvprovider" }
+
+# Compose
+tv-lifecycle-runtime-ktx = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version.ref = "tv-lifecycle-runtime" }
+androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
+androidx-compose-ui = { module = "androidx.compose.ui:ui", version.ref = "compose-ui" }
+androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
+androidx-compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
+androidx-compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
+androidx-compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
+androidx-compose-runtime-livedata = { module = "androidx.compose.runtime:runtime-livedata", version.ref = "compose-ui" }
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity-compose" }
+androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
+androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
+androidx-tv-foundation = { module = "androidx.tv:tv-foundation", version.ref = "tv-foundation" }
+androidx-tv-material = { module = "androidx.tv:tv-material", version.ref = "tv-compose" }
+androidx-compose-foundation = { module = "androidx.compose.foundation:foundation", version.ref = "compose-foundation" }
+androidx-compose-material3 = { module = "androidx.compose.material3:material3", version.ref = "compose-material3" }
+androidx-compose-material-icons-extended = { module = "androidx.compose.material:material-icons-extended", version.ref = "compose-material-icons" }
+androidx-paging-compose = { module = "androidx.paging:paging-compose", version.ref = "paging-compose" }
+androidx-compose-animation-graphics = { module = "androidx.compose.animation:animation-graphics", version.ref = "compose-animation-graphics" }
+androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "navigation3" }
+androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "navigation3" }
+androidx-lifecycle-viewmodel-navigation3 = { module = "androidx.lifecycle:lifecycle-viewmodel-navigation3", version.ref = "lifecycle-viewmodel-navigation3" }
+kotlinx-serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "kotlinx-serialization" }
+hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
+hilt-android-compiler = { module = "com.google.dagger:hilt-android-compiler", version.ref = "hilt" }
+hilt-android-gradle-plugin = { module = "com.google.dagger:hilt-android-gradle-plugin", version.ref = "hilt" }
+androidx-hilt-navigation-compose = { module = "androidx.hilt:hilt-navigation-compose", version.ref = "androidx-hilt-navigation-compose" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
+kotlinx-collections-immutable = { module = "org.jetbrains.kotlinx:kotlinx-collections-immutable", version.ref = "kotlinx-collections-immutable" }
 
 # Material
 material = { module = "com.google.android.material:material", version.ref = "material" }
@@ -155,5 +206,8 @@ screengrab = { module = "tools.fastlane:screengrab", version.ref = "screengrab" 
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "serialization-plugin" }
+hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 vanniktech-maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "vanniktech-publish" }

@@ -1,4 +1,5 @@
 import com.android.build.api.dsl.ApplicationExtension
+import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import org.gradle.api.JavaVersion
 
 plugins {
@@ -13,7 +14,7 @@ extensions.configure<ApplicationExtension> {
     compileSdk = 36
 
     defaultConfig {
-        minSdk = if (vlcMajorVersion == 3) 17 else 23
+        minSdk = 23
         targetSdk = 36
         vectorDrawables.useSupportLibrary = true
         multiDexEnabled = true
@@ -65,6 +66,23 @@ extensions.configure<ApplicationExtension> {
             initWith(getByName("debug"))
             matchingFallbacks += listOf("debug")
         }
+        // Same as dev but not debuggable so that ART can use AOT compilation and baseline profiles.
+        // Libraries use their dev variant, so their BuildConfig.DEBUG stays true.
+        create("nightly") {
+            initWith(getByName("dev"))
+            isDebuggable = false
+            isJniDebuggable = false
+            matchingFallbacks.clear()
+            matchingFallbacks += listOf("dev", "debug")
+        }
+    }
+}
+
+// Nightlies are distributed as raw APKs: compress native libs to halve the download size.
+// With minSdk >= 23, AGP stores them uncompressed by default.
+extensions.configure<ApplicationAndroidComponentsExtension> {
+    onVariants(selector().withBuildType("nightly")) { variant ->
+        variant.packaging.jniLibs.useLegacyPackaging.set(true)
     }
 }
 

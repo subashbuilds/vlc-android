@@ -148,11 +148,7 @@ abstract class BaseActivity : AppCompatActivity() {
         Permissions.emptyCache()
     }
 
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<String?>,
-        grantResults: IntArray
-    ) {
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == Permissions.FINE_STORAGE_PERMISSION_REQUEST_CODE) {
             if (System.currentTimeMillis() -  Permissions.timeAsked < 300) {

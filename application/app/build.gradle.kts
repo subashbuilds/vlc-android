@@ -2,6 +2,8 @@ import com.android.build.gradle.internal.api.ApkVariantOutputImpl
 
 plugins {
     id("vlc.android.application")
+    alias(libs.plugins.hilt)
+    alias(libs.plugins.ksp)
 }
 
 val appIdVal = rootProject.extra["appId"].toString()
@@ -22,7 +24,7 @@ android {
             )
         }
         resources {
-            excludes += listOf("META-INF/*", "META-INF/versions/9/OSGI-INF/MANIFEST.MF")
+            excludes += listOf("META-INF/INDEX*", "META-INF/io.netty*", "META-INF/versions/9/OSGI-INF/MANIFEST.MF")
         }
     }
 
@@ -162,4 +164,8 @@ dependencies {
     androidTestImplementation(libs.androidx.test.rules)
     androidTestImplementation(libs.falcon)
     androidTestImplementation(libs.screengrab)
+
+    // Hilt
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.android.compiler)
 }

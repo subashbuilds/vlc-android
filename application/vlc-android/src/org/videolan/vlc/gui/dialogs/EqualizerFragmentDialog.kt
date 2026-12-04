@@ -25,6 +25,7 @@ package org.videolan.vlc.gui.dialogs
 
 import android.animation.LayoutTransition
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -36,7 +37,9 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import androidx.activity.ComponentDialog
 import androidx.activity.OnBackPressedCallback
+import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.children
 import androidx.core.view.isEmpty
 import androidx.core.view.isNotEmpty
@@ -50,6 +53,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.videolan.libvlc.MediaPlayer
+import org.videolan.resources.TV_EQUALIZER_ACTIVITY
 import org.videolan.resources.VLCInstance
 import org.videolan.resources.VLCOptions
 import org.videolan.tools.KEY_EQUALIZER_ENABLED
@@ -125,7 +129,9 @@ class EqualizerFragmentDialog : VLCBottomSheetDialogFragment(), Slider.OnChangeL
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         (dialog as? ComponentDialog)?.onBackPressedDispatcher?.addCallback(viewLifecycleOwner, backPressedCallback)
-        if (requireActivity() is EqualizerSettingsActivity) {
+        // Already opened from the equalizers list
+        val activity = requireActivity()
+        if (activity is EqualizerSettingsActivity || activity.javaClass.name == TV_EQUALIZER_ACTIVITY) {
             binding.equalizerSettings.setGone()
         }
         viewModel.equalizerEntries.observe(this) {
@@ -149,6 +155,14 @@ class EqualizerFragmentDialog : VLCBottomSheetDialogFragment(), Slider.OnChangeL
             updateEqualizer(true)
         }
     }
+
+    /**
+     * The equalizers list: the TV UI has its own
+     */
+    private fun equalizerListIntent() = if (Settings.showTvUi)
+        Intent().setClassName(requireActivity(), TV_EQUALIZER_ACTIVITY)
+    else
+        Intent(requireActivity(), EqualizerSettingsActivity::class.java)
 
     override fun onResume() {
         lifecycleScope.launch {
@@ -185,10 +199,10 @@ class EqualizerFragmentDialog : VLCBottomSheetDialogFragment(), Slider.OnChangeL
         binding.equalizerSettings.setOnClickListener {
             if (requireActivity() is VideoPlayerActivity)
                 UiTools.showSnackOrDialog(requireActivity(), R.string.equalizer,getString(R.string.equalizer_leave_warning), binding.contextMenuItemSnackbarHost) {
-                    startActivity(Intent(requireActivity(), EqualizerSettingsActivity::class.java))
+                    startActivity(equalizerListIntent())
                 }
             else
-                startActivity(Intent(requireActivity(), EqualizerSettingsActivity::class.java))
+                startActivity(equalizerListIntent())
         }
 
         binding.equalizerAdd.setOnClickListener {
@@ -262,7 +276,7 @@ class EqualizerFragmentDialog : VLCBottomSheetDialogFragment(), Slider.OnChangeL
             chip.isCheckable = true
             val isCurrentCustom = viewModel.isCurrentEqCustom()
             chip.nextFocusDownId = if (!isCurrentCustom) R.id.edit else R.id.preset_title_edit
-            if (item.equalizerEntry.presetIndex == -1) chip.setChipBackgroundColorResource(R.color.orange_800_transparent_10)
+            if (item.equalizerEntry.presetIndex == -1) chip.chipBackgroundColor = customChipBackground()
             if (item.equalizerEntry.id == viewModel.currentEqualizerId) {
                 selectedChip = chip
                 selectedChipIndex = index
@@ -292,6 +306,17 @@ class EqualizerFragmentDialog : VLCBottomSheetDialogFragment(), Slider.OnChangeL
                 else -> binding.equalizerPresetsContainer.scrollTo(selectedChip!!.left - 48.dp, selectedChip!!.top)
             }
         }
+    }
+
+    /**
+     * The custom presets background, with a focused state for the D-pad
+     */
+    private fun customChipBackground(): ColorStateList {
+        val color = ContextCompat.getColor(requireContext(), R.color.orange_800_transparent_10)
+        return ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()),
+            intArrayOf(ColorUtils.setAlphaComponent(color, 0x66), color)
+        )
     }
 
     /**

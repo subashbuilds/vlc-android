@@ -6,12 +6,15 @@ plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.library) apply false
     alias(libs.plugins.kotlin.android) apply false
+    alias(libs.plugins.kotlin.compose) apply false
+    alias(libs.plugins.kotlin.serialization) apply false
+    alias(libs.plugins.hilt) apply false
     alias(libs.plugins.ksp) apply false
     alias(libs.plugins.vanniktech.maven.publish) apply false
 }
 
 val vlcMajorVersionVal = if (providers.gradleProperty("forceVlc4").orNull?.toBoolean() == true) 4 else 3
-val versionCodeVal = 3070200
+val versionCodeVal = 3800070
 
 // Remote Access release tags, shared with buildsystem/compile-remoteaccess.sh
 val remoteAccessVersions = Properties().apply {
@@ -21,7 +24,7 @@ val remoteAccessVersions = Properties().apply {
 extra["appId"] = "subashbuilds.vlc.fork"
 extra["versionCode"] = versionCodeVal
 extra["vlcMajorVersion"] = vlcMajorVersionVal
-extra["versionName"] = if (vlcMajorVersionVal == 3) "3.7.2" else "4.0.0-preview - $versionCodeVal"
+extra["versionName"] = if (vlcMajorVersionVal == 3) "3.80.0 Alpha 7" else "4.0.0-preview - $versionCodeVal"
 extra["remoteAccessVersion"] = remoteAccessVersions.getProperty(if (vlcMajorVersionVal == 3) "remoteAccessVersionVlc3" else "remoteAccessVersionVlc4")
 extra["libvlcVersion"] = if (vlcMajorVersionVal == 3) "3.7.8" else "4.0.0-eap29"
 extra["medialibraryVersion"] = if (vlcMajorVersionVal == 3) "0.13.25" else "0.13.22-vlc4"
@@ -47,6 +50,8 @@ fun ver(name: String): String = versionCatalog.findVersion(name).get().requiredV
 extra["android_plugin_version"] = ver("agp")
 extra["kotlin_version"] = ver("kotlin")
 extra["kotlinx_version"] = ver("kotlinx-coroutines")
+extra["kotlin_serialization_version"] = ver("kotlinx-serialization")
+extra["hilt_version"] = ver("hilt")
 
 extra["desugarLib"] = ver("desugar-jdk-libs")
 extra["androidxLegacyVersion"] = ver("androidx-legacy")
