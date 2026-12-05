@@ -51,7 +51,9 @@ import org.videolan.vlc.gui.helpers.UiTools
 import org.videolan.vlc.gui.helpers.UiTools.addToPlaylist
 import org.videolan.vlc.gui.video.VideoGridFragment
 import org.videolan.vlc.media.MediaUtils
+import org.videolan.vlc.media.PlaybackResume
 import org.videolan.vlc.media.PlaylistManager
+import org.videolan.vlc.media.WatchState
 import org.videolan.vlc.media.getAll
 import org.videolan.vlc.providers.medialibrary.FoldersProvider
 import org.videolan.vlc.providers.medialibrary.MedialibraryProvider
@@ -100,12 +102,6 @@ class VideosViewModel(context: Context, type: VideoGroupingType, val folder: Fol
         }
     }
     companion object {
-
-        /** Watched percentage from which a video counts as finished. */
-        private const val FINISHED_PERCENT = 95L
-
-        /** Distance from the end from which a video counts as finished. */
-        private const val FINISHED_MARGIN_MS = 10_000L
 
         // Define a custom key for your dependency
         val PARENT_GROUP_KEY = object : CreationExtras.Key<VideoGroup?> {}
@@ -217,18 +213,23 @@ class VideosViewModel(context: Context, type: VideoGroupingType, val folder: Fol
 
     fun playAll(activity: FragmentActivity?, position: Int = 0) {
         if (activity?.isStarted() != true) return
-        // The main video list continues where the user left off. A folder, a group or a search
-        // result keeps its own first item, which is what the play button shows there.
+        // A folder, a group or a search result keeps its own first item, which is what the play
+        // button shows there. The main video list continues where the user left off instead.
         if (position != 0 || folder != null || group != null || filterQuery != null) {
             playProvider(activity, position)
             return
         }
         viewModelScope.launch {
-            val lastPlayed = if (settings.getBoolean(PLAYBACK_HISTORY, true))
-                context.getFromMl { history(Medialibrary.HISTORY_TYPE_LOCAL)?.firstOrNull { it.isResumableVideo() } }
-            else null
-            if (lastPlayed != null) MediaUtils.openMedia(activity, lastPlayed)
-            else playProvider(activity, 0)
+            val resume = if (settings.getBoolean(PLAYBACK_HISTORY, true)) lastPlayedVideo() else null
+            if (resume == null) {
+                playProvider(activity, 0)
+                return@launch
+            }
+            // Start the video from its own list so the rest of the queue follows it. The videos of
+            // a group are played with the other videos of that group.
+            val queue = withContext(Dispatchers.IO) { queueOf(resume) }
+            if (queue != null) MediaUtils.openList(activity, queue.first, queue.second)
+            else MediaUtils.openMedia(activity, resume)
         }
     }
 
@@ -238,13 +239,49 @@ class VideosViewModel(context: Context, type: VideoGroupingType, val folder: Fol
         VideoGroupingType.NAME -> MediaUtils.playAllTracks(activity, (provider as VideoGroupsProvider), null, false)
     }
 
-    /** A video of the history that can still be continued, unlike a finished one. */
-    private fun MediaWrapper.isResumableVideo(): Boolean {
-        if (type != MediaWrapper.TYPE_VIDEO || !isPresent || length <= 0L || time <= 0L) return false
-        val finishedByRatio = time * 100L >= length * FINISHED_PERCENT
-        val finishedByMargin = time >= length - FINISHED_MARGIN_MS
-        return !finishedByRatio && !finishedByMargin
+    /**
+     * The most recently watched video that can still be continued, grouped or not. The local
+     * history of a grouped video can be missing, so the media the library knows are scanned as a
+     * fallback instead of falling back to the first video of the list.
+     */
+    private suspend fun lastPlayedVideo(): MediaWrapper? = context.getFromMl {
+        val history = history(Medialibrary.HISTORY_TYPE_LOCAL).orEmpty()
+        val index = PlaybackResume.firstResumable(history.map { it.watchState() })
+        if (index >= 0) return@getFromMl history[index]
+        medialibrary.getVideos(Medialibrary.SORT_DEFAULT, false, Settings.includeMissing, false)
+                .firstOrNull { PlaybackResume.canResume(it.watchState()) }
     }
+
+    /**
+     * The list the video is played with and its position, or null when no list holds it. The list
+     * of the screen comes first; a grouped view lists groups rather than videos, so the group that
+     * holds the video is searched next, then every video of the library.
+     */
+    private fun queueOf(media: MediaWrapper): Pair<List<MediaWrapper>, Int>? {
+        (provider as? VideosProvider)?.getAll()?.let { videos ->
+            val index = videos.indexOfFirst { it.id == media.id }
+            if (index >= 0) return videos.toList() to index
+        }
+        val sort = provider.sort
+        val desc = provider.desc
+        val groups = medialibrary.getVideoGroups(sort, desc,
+                Settings.includeMissing, false, medialibrary.getVideoGroupsCount(null), 0)
+        groups.firstNotNullOfOrNull { group ->
+            val videos = group.media(sort, desc, Settings.includeMissing,
+                    false, group.mediaCount(), 0)
+            val index = videos.indexOfFirst { it.id == media.id }
+            if (index >= 0) videos.toList() to index else null
+        }?.let { return it }
+        val videos = medialibrary.getVideos(sort, desc, Settings.includeMissing, false)
+        val index = videos.indexOfFirst { it.id == media.id }
+        return if (index >= 0) videos.toList() to index else null
+    }
+
+    private fun MediaWrapper.watchState() = WatchState(
+            isVideo = type == MediaWrapper.TYPE_VIDEO,
+            isPresent = isPresent,
+            lengthMs = length,
+            timeMs = time)
 
     internal fun playAudio(activity: FragmentActivity?, media: MediaWrapper) {
         if (activity == null) return
