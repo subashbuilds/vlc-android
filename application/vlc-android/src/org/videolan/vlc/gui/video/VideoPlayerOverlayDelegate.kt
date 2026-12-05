@@ -110,6 +110,7 @@ import org.videolan.vlc.media.MediaUtils
 import org.videolan.vlc.providers.PickerType
 import org.videolan.vlc.subtitleoverlay.SubtitleOverlayRuntime
 import org.videolan.vlc.util.FileUtils
+import org.videolan.vlc.util.TextUtils
 import org.videolan.vlc.util.getScreenWidth
 import org.videolan.vlc.util.isSchemeFile
 import org.videolan.vlc.util.isSchemeNetwork
@@ -140,6 +141,11 @@ class VideoPlayerOverlayDelegate (private val player: VideoPlayerActivity) {
 
     private var overlayTimeout = 0
     private var wasPlaying = true
+
+    /** Chapters of the media shown by the pill, read again when the media changes. */
+    private var chapterNames: List<String?> = emptyList()
+    private var chapterStarts: List<Long> = emptyList()
+    private var chapterMediaKey: String? = null
 
     lateinit var playToPause: AnimatedVectorDrawableCompat
     lateinit var pauseToPlay: AnimatedVectorDrawableCompat
@@ -595,6 +601,9 @@ class VideoPlayerOverlayDelegate (private val player: VideoPlayerActivity) {
                 hudBinding = DataBindingUtil.bind(player.findViewById(R.id.progress_overlay)) ?: return
                 hudBinding.player = player
                 hudBinding.progress = service.playlistManager.player.progress
+                service.playlistManager.player.progress.observe(player) { progress ->
+                    updateChapterPill(progress?.time ?: 0L)
+                }
                 abRepeatAddMarker = hudBinding.abRepeatContainer.findViewById(R.id.ab_repeat_add_marker)
                 service.playlistManager.abRepeat.observe(player) { abvalues ->
                     if (abvalues.start != -1L && abvalues.stop != -1L && player.settings.getBoolean(KEY_ALWAYS_FAST_SEEK, false)) {
@@ -696,17 +705,46 @@ class VideoPlayerOverlayDelegate (private val player: VideoPlayerActivity) {
 
     /**
      * Draws the chapter markers of the current media on the progress bar, so a chapter boundary can
-     * be landed on deliberately.
+     * be landed on deliberately, and keeps the chapter pill in step with them.
      */
     fun refreshSeekMarkers() {
         if (!::hudBinding.isInitialized) return
+        readChapters(force = true)
         val length = player.service?.length ?: 0L
-        if (length <= 0L) {
-            hudBinding.playerOverlayMarkers.setMarkers(emptyList())
+        hudBinding.playerOverlayMarkers.setMarkers(
+                if (length <= 0L) emptyList() else SeekMarkers.build(length, chapterStarts))
+        updateChapterPill(player.service?.getTime() ?: 0L)
+    }
+
+    /** Reads the chapters of the current media, unless they are already known for it. */
+    private fun readChapters(force: Boolean = false) {
+        val service = player.service ?: return
+        val key = service.currentMediaWrapper?.uri?.toString() ?: ""
+        if (!force && key == chapterMediaKey) return
+        val chapters = service.getChapters(-1)
+        chapterMediaKey = key
+        chapterNames = chapters?.map { it.name } ?: emptyList()
+        chapterStarts = chapters?.map { it.timeOffset } ?: emptyList()
+    }
+
+    /**
+     * Shows the chapter playback is in, above the progress bar. The pill opens the chapter picker
+     * and stays hidden when the media has no chapter to go to.
+     */
+    fun updateChapterPill(timeMs: Long) {
+        if (!::hudBinding.isInitialized) return
+        readChapters()
+        val pill = hudBinding.playerOverlayChapter
+        val index = ChapterTimeline.indexAt(chapterStarts, timeMs)
+        if (chapterStarts.size <= 1 || index < 0) {
+            pill.visibility = View.GONE
             return
         }
-        hudBinding.playerOverlayMarkers.setMarkers(
-                SeekMarkers.build(length, player.chapterStartTimes()))
+        val title = TextUtils.formatChapterTitle(player, index + 1, chapterNames.getOrNull(index))
+        pill.text = title
+        pill.contentDescription = player.getString(R.string.player_chapter_description,
+                title, ChapterTimeline.formatStart(chapterStarts[index]))
+        pill.visibility = View.VISIBLE
     }
 
     fun setListeners(enabled: Boolean) {

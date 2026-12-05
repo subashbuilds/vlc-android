@@ -31,9 +31,9 @@ import androidx.databinding.DataBindingUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
-import org.videolan.medialibrary.Tools
 import org.videolan.vlc.R
 import org.videolan.vlc.databinding.ChapterListItemBinding
+import org.videolan.vlc.gui.video.ChapterTimeline
 import org.videolan.vlc.util.TextUtils
 
 class SelectChapterDialog : PlaybackBottomSheetDialogFragment(), IOnChapterSelectedListener {
@@ -68,11 +68,13 @@ class SelectChapterDialog : PlaybackBottomSheetDialogFragment(), IOnChapterSelec
             return
         }
 
-        val chapterData = ArrayList<Chapter>()
-
-        for (i in chapters.indices) {
-            val name: String = TextUtils.formatChapterTitle(requireActivity(), i + 1, chapters[i].name)
-            chapterData.add(Chapter(name, Tools.millisToString(chapters[i].timeOffset)))
+        val chapterData = ChapterTimeline.rows(
+                chapters.map { it.name },
+                chapters.map { it.timeOffset },
+                svc.chapterIdx
+        ).map { row ->
+            Chapter(TextUtils.formatChapterTitle(requireActivity(), row.index + 1, row.name),
+                    row.startLabel, row.isCurrent)
         }
 
         chapterAdapter = ChapterAdapter(chapterData, svc.chapterIdx, this)
@@ -117,14 +119,20 @@ class SelectChapterDialog : PlaybackBottomSheetDialogFragment(), IOnChapterSelec
     }
 
 
-    data class Chapter(val name: String, val time: String)
+    data class Chapter(val name: String, val time: String, val isCurrent: Boolean)
 
     inner class ChapterAdapter(private val chapters: List<Chapter>, private var selectedIndex: Int, private val listener: IOnChapterSelectedListener) : RecyclerView.Adapter<ChapterViewHolder>() {
 
+        /** The playing chapter is pulsed once, not every time it comes back from a scroll. */
+        private var currentHighlighted = false
+
         override fun onBindViewHolder(holder: ChapterViewHolder, position: Int) {
-            holder.binding.chapter = chapters[position]
+            val chapter = chapters[position]
+            holder.binding.chapter = chapter
             holder.binding.selected = selectedIndex == position
             holder.binding.executePendingBindings()
+            holder.highlightCurrent(chapter.isCurrent && !currentHighlighted)
+            if (chapter.isCurrent) currentHighlighted = true
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ChapterViewHolder {
@@ -139,6 +147,7 @@ class SelectChapterDialog : PlaybackBottomSheetDialogFragment(), IOnChapterSelec
         fun updateSelectedIndex(newIndex: Int) {
             val oldIndex = selectedIndex
             selectedIndex = newIndex
+            currentHighlighted = false
             notifyItemChanged(oldIndex)
             notifyItemChanged(newIndex)
         }
@@ -152,6 +161,23 @@ class SelectChapterDialog : PlaybackBottomSheetDialogFragment(), IOnChapterSelec
 
         fun onClick(@Suppress("UNUSED_PARAMETER") v: View) {
             listener.onChapterSelected(layoutPosition)
+        }
+
+        /**
+         * Marks the chapter the player is in with a short pulse, on top of the highlight the
+         * selected row already has, so the current chapter is found at a glance.
+         */
+        fun highlightCurrent(animate: Boolean) {
+            itemView.animate().cancel()
+            itemView.scaleX = 1f
+            itemView.scaleY = 1f
+            itemView.alpha = 1f
+            if (!animate) return
+            itemView.animate().scaleX(1.03f).scaleY(1.03f).setDuration(160L)
+                    .withEndAction {
+                        itemView.animate().scaleX(1f).scaleY(1f).setDuration(200L).start()
+                    }
+                    .start()
         }
     }
 }

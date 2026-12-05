@@ -199,6 +199,7 @@ import org.videolan.vlc.gui.dialogs.PlaybackSpeedDialog
 import org.videolan.vlc.gui.dialogs.RENAME_DIALOG_MEDIA
 import org.videolan.vlc.gui.dialogs.RENAME_DIALOG_NEW_NAME
 import org.videolan.vlc.gui.dialogs.RenderersDialog
+import org.videolan.vlc.gui.dialogs.SelectChapterDialog
 import org.videolan.vlc.gui.dialogs.SleepTimerDialog
 import org.videolan.vlc.gui.dialogs.VLCBottomSheetDialogFragment.Companion.shouldInterceptRemote
 import org.videolan.vlc.gui.dialogs.adapters.VlcTrack
@@ -2219,6 +2220,13 @@ open class VideoPlayerActivity : AppCompatActivity(), PlaybackService.Callback, 
     /** Chapter start times (ms) of the current media, for scrub haptics and progress markers. */
     fun chapterStartTimes(): List<Long> =
             service?.getChapters(-1)?.map { it.timeOffset } ?: emptyList()
+
+    /** Opens the chapter picker from the chapter pill of the progress bar. */
+    fun showChapters() {
+        val chapters = service?.getChapters(-1) ?: return
+        if (chapters.size <= 1) return
+        SelectChapterDialog.newInstance().show(supportFragmentManager, "select_chapter")
+    }
 
     /** Subtitle cue start times (ms) known by the overlay, for scrub snapping. */
     fun subtitleCueStartTimes(): List<Long> = subtitleOverlayDelegate.cueStartTimes()

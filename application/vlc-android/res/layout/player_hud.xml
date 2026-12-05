@@ -134,7 +134,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="16dp"
                 android:layout_marginBottom="8dp"
-                vlc:layout_constraintBottom_toTopOf="@+id/player_overlay_time"
+                vlc:layout_constraintBottom_toTopOf="@+id/player_overlay_chapter"
                 vlc:layout_constraintStart_toStartOf="parent" />
 
 
@@ -150,7 +150,7 @@
                 android:focusable="true"
                 android:visibility="gone"
                 tools:visibility="visible"
-                vlc:layout_constraintBottom_toTopOf="@+id/player_overlay_time"
+                vlc:layout_constraintBottom_toTopOf="@+id/player_overlay_chapter"
                 vlc:layout_constraintStart_toStartOf="parent"
                 vlc:layout_constraintVertical_chainStyle="packed"
                 vlc:srcCompat="@drawable/ic_abrepeat_reset_marker_circle" />
@@ -167,7 +167,7 @@
                 android:focusable="true"
                 android:visibility="gone"
                 tools:visibility="visible"
-                vlc:layout_constraintBottom_toTopOf="@+id/player_overlay_time"
+                vlc:layout_constraintBottom_toTopOf="@+id/player_overlay_chapter"
                 vlc:layout_constraintStart_toEndOf="@+id/ab_repeat_reset"
                 vlc:layout_constraintTop_toBottomOf="@+id/player_overlay_title"
                 vlc:srcCompat="@drawable/ic_abrepeat_reset_circle" />
@@ -197,6 +197,34 @@
                 vlc:layout_constraintStart_toStartOf="parent"
                 vlc:layout_constraintTop_toTopOf="parent" />
 
+
+        <TextView
+                android:id="@+id/player_overlay_chapter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="16dp"
+                android:layout_marginBottom="6dp"
+                android:background="@drawable/bg_player_chapter_pill"
+                android:clickable="true"
+                android:drawableEnd="@drawable/ic_chevron_right"
+                android:drawablePadding="2dp"
+                android:ellipsize="end"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:maxLines="1"
+                android:maxWidth="280dp"
+                android:onClick="@{(v) -> player.showChapters()}"
+                android:paddingStart="12dp"
+                android:paddingTop="5dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="5dp"
+                android:textColor="@color/white"
+                android:textSize="12sp"
+                android:visibility="gone"
+                tools:text="Chapter 3"
+                tools:visibility="visible"
+                vlc:layout_constraintBottom_toTopOf="@+id/player_overlay_time"
+                vlc:layout_constraintStart_toStartOf="parent" />
 
         <org.videolan.vlc.gui.view.FocusableTextView
                 android:id="@+id/player_overlay_time"
